@@ -1,0 +1,473 @@
+{
+  "method": "Piper-generated scripted retailer WAV input through real Faster Whisper, Flask, SQLite and Piper output. Read-back acknowledged after WAV verification. No physical microphone or PSTN.",
+  "host": {
+    "platform": "aarch64",
+    "cpu_count": 8,
+    "python": "3.12.3"
+  },
+  "turns": [
+    {
+      "retailer": "R003",
+      "input": "हाँ जी।",
+      "audio_language": "hi-IN",
+      "recognized": "हाजी",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "धन्यवाद। क्या अभी स्टॉक के ऑर्डर के लिए बात कर सकते हैं?",
+      "reply_language": "hi-IN",
+      "phase": "permission",
+      "basket": {},
+      "write_inference_ms": 4554.2,
+      "inference_and_synthesis_ms": 4910.5
+    },
+    {
+      "retailer": "R003",
+      "input": "हाँ, अभी बात कर सकते हैं।",
+      "audio_language": "hi-IN",
+      "recognized": "हा, अभी बात कर सकते हैं",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "बताइए, आज किस सामान का स्टॉक कम है?",
+      "reply_language": "hi-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 5697.9,
+      "inference_and_synthesis_ms": 5992.9
+    },
+    {
+      "retailer": "R003",
+      "input": "पैराशूट, पाँच सौ एम एल का स्टॉक कम है।",
+      "audio_language": "hi-IN",
+      "recognized": "पेराशूट पाज्सोई में ल्का स्टोक कम है",
+      "interpreter": "rules",
+      "detected_intent": "recommend",
+      "reply": "कौन सा पैक चाहिए? मेरे पास ये विकल्प हैं। Parachute Coconut Oil 500 मिलीलीटर. Parachute Coconut Oil 200 मिलीलीटर. Parachute Coconut Oil 1 लीटर. Parachute Advansed Jasmine 200 मिलीलीटर।",
+      "reply_language": "hi-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 6598.6,
+      "inference_and_synthesis_ms": 7781.0
+    },
+    {
+      "retailer": "R003",
+      "input": "I am running low on Parachute Coconut Oil five hundred milliliters.",
+      "audio_language": "en-IN",
+      "recognized": "I am running low on parachute coconut oil 500 milliliters.",
+      "interpreter": "rules",
+      "detected_intent": "recommend",
+      "reply": "Last time you took 6 of Parachute Coconut Oil 500 ml. Based on that order, would 6 work for you this time?",
+      "reply_language": "en-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 4537.8,
+      "inference_and_synthesis_ms": 5107.1
+    },
+    {
+      "retailer": "R003",
+      "input": "पैराशूट पाँच सौ एम एल के एक दर्जन बोतल दे दीजिए।",
+      "audio_language": "hi-IN",
+      "recognized": "पेराशूट पाज्सो इम आल के एक दरजन बोतल दे दीजीए",
+      "interpreter": "rules",
+      "detected_intent": "discover",
+      "reply": "कौन सा पैक चाहिए? मेरे पास ये विकल्प हैं। Parachute Coconut Oil 500 मिलीलीटर. Parachute Coconut Oil 200 मिलीलीटर. Parachute Coconut Oil 1 लीटर. Parachute Advansed Jasmine 200 मिलीलीटर।",
+      "reply_language": "hi-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 8895.4,
+      "inference_and_synthesis_ms": 8897.1
+    },
+    {
+      "retailer": "R003",
+      "input": "Please send a dozen Parachute five hundred milliliter bottles.",
+      "audio_language": "en-IN",
+      "recognized": "Please send a dozen Parachute 500 ml bottles.",
+      "interpreter": "rules",
+      "detected_intent": "edit",
+      "reply": "Would you like to try 2 of Livon Serum 50 ml at 84 rupees each?",
+      "reply_language": "en-IN",
+      "phase": "shop",
+      "basket": {
+        "P001": 12
+      },
+      "write_inference_ms": 6257.6,
+      "inference_and_synthesis_ms": 6857.5
+    },
+    {
+      "retailer": "R003",
+      "input": "Yes, please.",
+      "audio_language": "en-IN",
+      "recognized": "Yes, please.",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "Here’s your order. 12 pieces of Parachute Coconut Oil 500 ml. 2 pieces of Livon Serum 50 ml. Total at distributor billing price is 2280 rupees. Should I place the order?",
+      "reply_language": "en-IN",
+      "phase": "shop",
+      "basket": {
+        "P001": 12,
+        "P013": 2
+      },
+      "write_inference_ms": 5961.2,
+      "inference_and_synthesis_ms": 7531.0
+    },
+    {
+      "retailer": "R003",
+      "input": "Actually, please make the Parachute five hundred milliliter fifteen pieces.",
+      "audio_language": "en-IN",
+      "recognized": "Actually, please make the parachute 500 milliliter 15 pieces.",
+      "interpreter": "rules",
+      "detected_intent": "edit",
+      "reply": "Here’s your order. 15 pieces of Parachute Coconut Oil 500 ml. 2 pieces of Livon Serum 50 ml. Total at distributor billing price is 2808 rupees. Should I place the order?",
+      "reply_language": "en-IN",
+      "phase": "shop",
+      "basket": {
+        "P001": 15,
+        "P013": 2
+      },
+      "write_inference_ms": 4653.6,
+      "inference_and_synthesis_ms": 5860.3
+    },
+    {
+      "retailer": "R003",
+      "input": "Yes, place the order.",
+      "audio_language": "en-IN",
+      "recognized": "Yes, place the order.",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "Thanks. Your order for 2808 rupees has been captured.",
+      "reply_language": "en-IN",
+      "phase": "closed",
+      "basket": {
+        "P001": 15,
+        "P013": 2
+      },
+      "write_inference_ms": 2499.1,
+      "inference_and_synthesis_ms": 2885.7
+    },
+    {
+      "retailer": "R031",
+      "input": "ஆமாம், ஆர்டர் செய்வது நான்தான்.",
+      "audio_language": "ta-IN",
+      "recognized": "ஆமாம், ஆர்டா செய்வது நான்தான்.",
+      "interpreter": "rules",
+      "detected_intent": "identity",
+      "reply": "நன்றி. கடைக்குத் தேவையான சரக்கைப் பற்றி இப்போது பேசலாமா?",
+      "reply_language": "ta-IN",
+      "phase": "permission",
+      "basket": {},
+      "write_inference_ms": 6135.9,
+      "inference_and_synthesis_ms": 7043.0
+    },
+    {
+      "retailer": "R031",
+      "input": "ஆமாம், இப்போது பேசலாம்.",
+      "audio_language": "ta-IN",
+      "recognized": "ஆமாம், இப்போது பேசலாம்.",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "இன்று எந்தப் பொருளின் இருப்பு குறைவாக உள்ளது?",
+      "reply_language": "ta-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 12766.4,
+      "inference_and_synthesis_ms": 13119.3
+    },
+    {
+      "retailer": "R031",
+      "input": "பாராசூட் ஐநூறு மில்லி லிட்டர் ஐந்து பேக் கொடுங்கள்.",
+      "audio_language": "ta-IN",
+      "recognized": "பார் ஆசுட் 500 மில்லிலிட்ட ஐந்து பேய் குடுங்கள்",
+      "interpreter": "rules",
+      "detected_intent": "edit",
+      "reply": "உங்கள் ஆர்டர். Parachute Coconut Oil 500 மில்லி லிட்டர் 5 பீஸ். விநியோகஸ்தர் விலையில் மொத்தம் 880 ரூபாய். ஆர்டர் செய்யலாமா?",
+      "reply_language": "ta-IN",
+      "phase": "shop",
+      "basket": {
+        "P001": 5
+      },
+      "write_inference_ms": 21544.5,
+      "inference_and_synthesis_ms": 22744.7
+    },
+    {
+      "retailer": "R031",
+      "input": "ஆம் உறுதி செய்யுங்கள்.",
+      "audio_language": "ta-IN",
+      "recognized": "ஆம் உருதி செய்யுங்கள்.",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "நன்றி. 880 ரூபாய்க்கான உங்கள் ஆர்டர் பதிவு செய்யப்பட்டுள்ளது.",
+      "reply_language": "ta-IN",
+      "phase": "closed",
+      "basket": {
+        "P001": 5
+      },
+      "write_inference_ms": 17730.4,
+      "inference_and_synthesis_ms": 18456.5
+    },
+    {
+      "retailer": "R064",
+      "input": "हाँ जी।",
+      "audio_language": "hi-IN",
+      "recognized": "हाजी",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "धन्यवाद। क्या अभी स्टॉक के ऑर्डर के लिए बात कर सकते हैं?",
+      "reply_language": "hi-IN",
+      "phase": "permission",
+      "basket": {},
+      "write_inference_ms": 8191.8,
+      "inference_and_synthesis_ms": 8193.4
+    },
+    {
+      "retailer": "R064",
+      "input": "हाँ, अभी बात कर सकते हैं।",
+      "audio_language": "hi-IN",
+      "recognized": "हा, अभी बात कर सकते हैं",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "बताइए, आज किस सामान का स्टॉक कम है?",
+      "reply_language": "hi-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 14476.5,
+      "inference_and_synthesis_ms": 14477.7
+    },
+    {
+      "retailer": "R064",
+      "input": "Please send ten Parachute Coconut Oil two hundred milliliter bottles.",
+      "audio_language": "en-IN",
+      "recognized": "Please send 10 parachute coconut oil 200ml bottles.",
+      "interpreter": "rules",
+      "detected_intent": "edit",
+      "reply": "Parachute Coconut Oil 200 ml is currently out of stock with your distributor. Would Parachute Coconut Oil 500 ml at 176 rupees per pack work for you?",
+      "reply_language": "en-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 8220.0,
+      "inference_and_synthesis_ms": 9381.0
+    },
+    {
+      "retailer": "R067",
+      "input": "हाँ जी।",
+      "audio_language": "hi-IN",
+      "recognized": "हाजी",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "धन्यवाद। क्या अभी स्टॉक के ऑर्डर के लिए बात कर सकते हैं?",
+      "reply_language": "hi-IN",
+      "phase": "permission",
+      "basket": {},
+      "write_inference_ms": 2813.2,
+      "inference_and_synthesis_ms": 2814.4
+    },
+    {
+      "retailer": "R067",
+      "input": "हाँ, अभी बात कर सकते हैं।",
+      "audio_language": "hi-IN",
+      "recognized": "हा, अभी बात कर सकते हैं",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "बताइए, आज किस सामान का स्टॉक कम है?",
+      "reply_language": "hi-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 6911.9,
+      "inference_and_synthesis_ms": 6913.8
+    },
+    {
+      "retailer": "R067",
+      "input": "Please send two boxes of Parachute five hundred milliliter.",
+      "audio_language": "en-IN",
+      "recognized": "Please send two boxes of Parachute 500 milliliter.",
+      "interpreter": "rules",
+      "detected_intent": "edit",
+      "reply": "How many individual units does that come to? I don’t have a confirmed box size for this item.",
+      "reply_language": "en-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 4822.8,
+      "inference_and_synthesis_ms": 5711.8
+    },
+    {
+      "retailer": "R067",
+      "input": "Ten pieces.",
+      "audio_language": "en-IN",
+      "recognized": "Ten pieces.",
+      "interpreter": "rules",
+      "detected_intent": "edit",
+      "reply": "Last time you took 3 of Saffola Gold 1 litre. Based on that order, would 3 work for you this time?",
+      "reply_language": "en-IN",
+      "phase": "shop",
+      "basket": {
+        "P001": 10
+      },
+      "write_inference_ms": 4675.1,
+      "inference_and_synthesis_ms": 5358.8
+    },
+    {
+      "retailer": "R039",
+      "input": "हाँ जी।",
+      "audio_language": "hi-IN",
+      "recognized": "हाजी",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "धन्यवाद। क्या अभी स्टॉक के ऑर्डर के लिए बात कर सकते हैं?",
+      "reply_language": "hi-IN",
+      "phase": "permission",
+      "basket": {},
+      "write_inference_ms": 3000.9,
+      "inference_and_synthesis_ms": 3002.0
+    },
+    {
+      "retailer": "R039",
+      "input": "हाँ, अभी बात कर सकते हैं।",
+      "audio_language": "hi-IN",
+      "recognized": "हा, अभी बात कर सकते हैं",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "बताइए, आज किस सामान का स्टॉक कम है?",
+      "reply_language": "hi-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 7768.1,
+      "inference_and_synthesis_ms": 7769.9
+    },
+    {
+      "retailer": "R039",
+      "input": "Please note my previous order arrived with the wrong quantity.",
+      "audio_language": "en-IN",
+      "recognized": "Please note my previous order arrived with the wrong quantity.",
+      "interpreter": "rules",
+      "detected_intent": "complaint",
+      "reply": "I’m sorry there was an issue with the delivery. I’ve recorded it for a sales representative to follow up.",
+      "reply_language": "en-IN",
+      "phase": "closed",
+      "basket": {},
+      "write_inference_ms": 4412.0,
+      "inference_and_synthesis_ms": 4984.5
+    },
+    {
+      "retailer": "R002",
+      "input": "हाँ जी।",
+      "audio_language": "hi-IN",
+      "recognized": "हाजी",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "धन्यवाद। क्या अभी स्टॉक के ऑर्डर के लिए बात कर सकते हैं?",
+      "reply_language": "hi-IN",
+      "phase": "permission",
+      "basket": {},
+      "write_inference_ms": 2751.1,
+      "inference_and_synthesis_ms": 2752.8
+    },
+    {
+      "retailer": "R002",
+      "input": "हाँ, अभी बात कर सकते हैं।",
+      "audio_language": "hi-IN",
+      "recognized": "हा, अभी बात कर सकते हैं",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "बताइए, आज किस सामान का स्टॉक कम है?",
+      "reply_language": "hi-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 7931.8,
+      "inference_and_synthesis_ms": 7932.9
+    },
+    {
+      "retailer": "R002",
+      "input": "No order today. Can you call back after six p.m.?",
+      "audio_language": "en-IN",
+      "recognized": "No order today. Can you call back after 6 p.m.",
+      "interpreter": "rules",
+      "detected_intent": "callback",
+      "reply": "I’ve noted your callback for 20 Nov, 18:15 India time. Thanks for your time.",
+      "reply_language": "en-IN",
+      "phase": "closed",
+      "basket": {},
+      "write_inference_ms": 6518.3,
+      "inference_and_synthesis_ms": 7296.5
+    }
+  ],
+  "cases": {
+    "order": {
+      "result": "pass",
+      "order": {
+        "basket_revision": 3,
+        "call_id": "f3a1fec2-89e2-4dcf-980b-6fd339eec4c5",
+        "confirmation_status": "confirmed",
+        "confirmed_at": "2026-12-09T16:20:45+05:30",
+        "currency": "INR",
+        "distributor_id": "D001",
+        "integration_status": "captured_in_simulator",
+        "lines": [
+          {
+            "line_value_inr": 2640,
+            "name": "Parachute Coconut Oil",
+            "pack_size": "500 ml",
+            "quantity": 15,
+            "selling_unit": "piece",
+            "sku": "P001",
+            "unit_billing_price_inr": 176
+          },
+          {
+            "line_value_inr": 168,
+            "name": "Livon Serum",
+            "pack_size": "50 ml",
+            "quantity": 2,
+            "selling_unit": "piece",
+            "sku": "P013",
+            "unit_billing_price_inr": 84
+          }
+        ],
+        "order_id": "ORD-4844D75171CE",
+        "order_value_inr": 2808,
+        "retailer_id": "R003"
+      }
+    },
+    "tamil": {
+      "result": "pass",
+      "order": {
+        "basket_revision": 1,
+        "call_id": "6efdedb0-533d-4783-bb68-94fa27eb1f88",
+        "confirmation_status": "confirmed",
+        "confirmed_at": "2026-12-09T16:21:50+05:30",
+        "currency": "INR",
+        "distributor_id": "D004",
+        "integration_status": "captured_in_simulator",
+        "lines": [
+          {
+            "line_value_inr": 880,
+            "name": "Parachute Coconut Oil",
+            "pack_size": "500 ml",
+            "quantity": 5,
+            "selling_unit": "piece",
+            "sku": "P001",
+            "unit_billing_price_inr": 176
+          }
+        ],
+        "order_id": "ORD-B1DAA5316B59",
+        "order_value_inr": 880,
+        "retailer_id": "R031"
+      }
+    },
+    "stock": {
+      "result": "pass"
+    },
+    "boxes": {
+      "result": "pass"
+    },
+    "complaint": {
+      "result": "pass"
+    },
+    "callback": {
+      "result": "pass"
+    }
+  },
+  "timings": {
+    "samples": 26,
+    "median_ms": 6978.4,
+    "p95_ms": 18456.5,
+    "max_ms": 22744.7,
+    "first_ms": 4910.5
+  }
+}

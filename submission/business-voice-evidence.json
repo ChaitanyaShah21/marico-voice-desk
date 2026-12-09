@@ -1,0 +1,120 @@
+{
+  "method": "Piper-generated scripted retailer WAV input through real Faster Whisper, Flask, SQLite and Piper output. Read-back acknowledged after WAV verification. No physical microphone or PSTN.",
+  "host": {
+    "platform": "aarch64",
+    "cpu_count": 8,
+    "python": "3.12.3"
+  },
+  "turns": [
+    {
+      "retailer": "R004",
+      "input": "हाँ जी।",
+      "audio_language": "hi-IN",
+      "recognized": "हाजी",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "धन्यवाद। क्या अभी स्टॉक के ऑर्डर के लिए बात कर सकते हैं?",
+      "reply_language": "hi-IN",
+      "phase": "permission",
+      "basket": {},
+      "write_inference_ms": 7485.6,
+      "inference_and_synthesis_ms": 7963.6
+    },
+    {
+      "retailer": "R004",
+      "input": "हाँ, अभी बात कर सकते हैं।",
+      "audio_language": "hi-IN",
+      "recognized": "हा, अभी बात कर सकते हैं",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "बताइए, आज किस सामान का स्टॉक कम है?",
+      "reply_language": "hi-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 15563.9,
+      "inference_and_synthesis_ms": 16761.8
+    },
+    {
+      "retailer": "R004",
+      "input": "I still have fifteen Parachute five hundred milliliter bottles.",
+      "audio_language": "en-IN",
+      "recognized": "I still have 15 Parachute 500 Milliliter Bottles.",
+      "interpreter": "rules",
+      "detected_intent": "shelf_stock",
+      "reply": "Understood. Do you want to top up today? If so, how many packs would you like?",
+      "reply_language": "en-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 13159.3,
+      "inference_and_synthesis_ms": 14575.2
+    },
+    {
+      "retailer": "R004",
+      "input": "My maximum budget is seven hundred rupees.",
+      "audio_language": "en-IN",
+      "recognized": "My maximum budget is 700 rupees.",
+      "interpreter": "rules",
+      "detected_intent": "budget",
+      "reply": "I’ll keep the order within 700 rupees. What are you running low on today?",
+      "reply_language": "en-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 9369.8,
+      "inference_and_synthesis_ms": 9897.8
+    },
+    {
+      "retailer": "R004",
+      "input": "Please send five Parachute five hundred milliliter bottles.",
+      "audio_language": "en-IN",
+      "recognized": "Please send 5 Parachute 500 Milliliter Bottles.",
+      "interpreter": "rules",
+      "detected_intent": "edit",
+      "reply": "That basket totals 880 rupees, above your 700 rupee limit. What quantity or item would you like to change?",
+      "reply_language": "en-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 15245.6,
+      "inference_and_synthesis_ms": 16890.8
+    },
+    {
+      "retailer": "R004",
+      "input": "Send three Parachute five hundred milliliter bottles if you can deliver tomorrow.",
+      "audio_language": "en-IN",
+      "recognized": "Send three parachute 500 ml bottles if you can deliver tomorrow.",
+      "interpreter": "rules",
+      "detected_intent": "conditional_order",
+      "reply": "I’ve paused the order because I can’t verify that condition here. Would you like a sales representative to follow up?",
+      "reply_language": "en-IN",
+      "phase": "shop",
+      "basket": {},
+      "write_inference_ms": 9993.7,
+      "inference_and_synthesis_ms": 10798.2
+    },
+    {
+      "retailer": "R004",
+      "input": "Yes, please.",
+      "audio_language": "en-IN",
+      "recognized": "Yes, please.",
+      "interpreter": "rules",
+      "detected_intent": "affirm",
+      "reply": "I’ve recorded a request for a sales representative to follow up.",
+      "reply_language": "en-IN",
+      "phase": "closed",
+      "basket": {},
+      "write_inference_ms": 4660.7,
+      "inference_and_synthesis_ms": 5026.8
+    }
+  ],
+  "cases": {
+    "constraints": {
+      "result": "pass"
+    }
+  },
+  "timings": {
+    "samples": 7,
+    "median_ms": 10798.2,
+    "p95_ms": 16890.8,
+    "max_ms": 16890.8,
+    "first_ms": 7963.6
+  }
+}
