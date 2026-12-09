@@ -1,0 +1,20 @@
+:root {
+  /* Blue and orange follow the MTA subway standards: https://www.mta.info/document/168976 */
+  --accent: #0062cf;
+  --signal: #eb6800;
+  --accent-hover: #004d9e;
+  --signal-ink: #873600;
+  --ink: #111820;
+  --muted: #46515f;
+  --paper: #f3f5f8;
+  --sheet: #fff;
+  --ledge: #edf1f6;
+  --rule: #c8d0dc;
+  --rule-dark: #6b7788;
+  --accent-wash: #e8f1fd;
+  --warn-wash: #fff0e3;
+  --danger: #a33312;
+  --inverse-muted: #dbeaff;
+  --body: Helvetica, Arial, "Liberation Sans", sans-serif;
+  --data: "Liberation Mono", "Courier New", monospace;
+}

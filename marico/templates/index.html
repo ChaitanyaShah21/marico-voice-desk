@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Marico General Trade simulated outbound calling desk">
+  <title>General Trade Voice Desk</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='field-format.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}">
+  <script defer src="{{ url_for('static', filename='desk.js') }}"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner">
+      <div class="brand">
+        <p class="brand-name">Marico / General Trade</p>
+        <h1>Voice Desk</h1>
+      </div>
+      <div class="top-actions">
+        <p class="simulation">Simulated calls</p>
+        <button class="secondary" id="open-rehearsal" type="button" aria-haspopup="dialog">Rehearsal library</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="control-bar" aria-label="Campaign controls">
+      <div>
+        <h2>Outbound campaign</h2>
+        <p id="workbook-info">Loading synthetic workbook…</p>
+      </div>
+      <div class="control-fields">
+        <label for="clock">Simulated time <span>IST</span><input id="clock" type="datetime-local" required></label>
+        <label for="mode">Call mode<select id="mode">
+          <option value="text">Transcript rehearsal</option>
+          <option value="local">Local voice</option>
+          <option value="browser">Browser voice</option>
+          <option value="sarvam">Sarvam voice</option>
+        </select></label>
+      </div>
+    </section>
+
+    <p id="notice" class="notice" role="status" hidden></p>
+    <nav class="workspace-nav" aria-label="Workspace sections">
+      <a href="#retailer-search">Retailers</a>
+      <a href="#call-title">Call</a>
+      <a href="#basket-title">Order</a>
+    </nav>
+
+    <div class="workspace">
+      <aside class="panel queue" aria-labelledby="queue-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="queue-title">Retailers</h2>
+            <p id="queue-count">Loading queue…</p>
+          </div>
+        </div>
+        <div class="queue-controls">
+          <label class="sr-only" for="retailer-search">Find a retailer</label>
+          <input id="retailer-search" type="search" placeholder="Search name, ID, city">
+          <label class="filter"><input id="eligible-only" type="checkbox"> Eligible only</label>
+        </div>
+        <div class="queue-list" id="retailers" aria-label="Retailer list"></div>
+        <details class="recent">
+          <summary>Recent calls</summary>
+          <div id="recent"></div>
+        </details>
+      </aside>
+
+      <section class="panel call-panel" aria-labelledby="call-title">
+        <div class="panel-heading call-heading">
+          <div class="call-person">
+            <h2 id="call-title" tabindex="-1">Select a retailer</h2>
+            <p id="call-context">Choose a synthetic contact from the queue.</p>
+          </div>
+          <span id="call-status" class="call-status" role="status">Ready</span>
+        </div>
+        <div class="call-children">
+          <div id="setup-area" class="setup-area">
+            <h3 id="setup-title" hidden>Calling retailer</h3>
+            <p id="setup-copy">When the retailer answers, the assistant speaks first.</p>
+            <div class="button-row">
+              <button id="start-call" class="primary" type="button" disabled>Place simulated call</button>
+              <button id="answer-call" class="primary" type="button" hidden>Answer as retailer</button>
+              <button id="no-answer" class="secondary" type="button" hidden>Mark no answer</button>
+            </div>
+          </div>
+          <div id="transcript" class="transcript" role="log" aria-label="Call transcript" tabindex="0" hidden></div>
+          <div id="composer" class="composer" hidden>
+            <div id="readback-area" class="readback-area" hidden>
+              <p id="readback-copy"></p>
+              <button id="acknowledge" class="secondary" type="button" hidden>Mark read-back as read</button>
+            </div>
+            <div id="voice-controls" class="voice-controls" hidden>
+              <button id="mic" type="button" class="primary">Start microphone</button>
+              <button id="replay-audio" type="button" class="secondary">Replay assistant</button>
+              <label id="speech-language-label" class="speech-lang" hidden>Mic language <select id="speech-language">
+                <option value="hi-IN">Hindi</option>
+                <option value="en-IN">English</option>
+                <option value="ta-IN">Tamil</option>
+              </select></label>
+            </div>
+            <p id="voice-status" class="voice-status" aria-live="polite" hidden></p>
+            <form id="turn-form">
+              <label for="utterance" id="utterance-label">Retailer’s words</label>
+              <div class="turn-input">
+                <input id="utterance" type="text" maxlength="650" autocomplete="off" placeholder="Type what the retailer says…" required>
+                <button id="send" class="secondary" type="submit">Send</button>
+              </div>
+            </form>
+            <div id="call-actions" class="call-actions">
+              <button id="hang-up" class="quiet-button danger" type="button">End call</button>
+              <button id="exit-call" class="quiet-button" type="button" hidden>Return to queue</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel order-panel" aria-labelledby="basket-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="basket-title" tabindex="-1">Order basket</h2>
+            <p id="basket-meta">Distributor billing prices</p>
+          </div>
+          <span id="basket-count" class="basket-count">0 items</span>
+        </div>
+        <table class="basket" aria-labelledby="basket-title">
+          <thead><tr><th scope="col">Product</th><th scope="col">Amount</th></tr></thead>
+          <tbody id="basket">
+            <tr><td class="empty-copy" colspan="2">No items added.</td></tr>
+          </tbody>
+        </table>
+        <div class="total">
+          <span>Order value</span><strong id="order-total">₹0</strong>
+        </div>
+        <section id="receipt" class="receipt" aria-label="Confirmed order" hidden>
+          <div class="receipt-title"><b>Order captured</b><small id="receipt-id"></small></div>
+          <a id="download-order" class="secondary download" href="#">Download order JSON</a>
+        </section>
+        <section class="task-panel" id="task-panel" aria-labelledby="tasks-title" hidden>
+          <h3 id="tasks-title">Call outcomes</h3>
+          <div id="outcomes"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="rehearsal" aria-labelledby="rehearsal-title">
+    <div class="dialog-head">
+      <div><h2 id="rehearsal-title">Rehearsal library</h2><p>Load a retailer and clock, then use your own wording.</p></div>
+      <form method="dialog"><button class="secondary" type="submit">Close</button></form>
+    </div>
+    <div id="fixture-list" class="fixtures"></div>
+    <details class="workbook-cases">
+      <summary>Workbook scenarios</summary>
+      <div id="workbook-cases"></div>
+    </details>
+  </dialog>
+</body>
+</html>
