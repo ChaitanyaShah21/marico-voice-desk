@@ -2,15 +2,43 @@
 
 ## Automated evidence
 
-All 56 Flask and adapter tests passed on December 9, 2026. The suite runs against the original workbook and fresh temporary SQLite databases. The tests exercise all **19 supplied workbook scenarios** and targeted regressions, including ambiguous units and quantities, revised read-back, duplicate submission, competing stock commits, verified identity, no-answer retries, do-not-call and provider timeout recovery.
+All 91 Flask and adapter tests passed on December 10, 2026. The suite runs against the original workbook and fresh temporary SQLite databases. The tests exercise all **19 supplied workbook scenarios** and targeted regressions, including ambiguous units and quantities, revised read-back, duplicate submission, competing stock commits, verified identity, immediate retry of ended rehearsals, no-answer retries, do-not-call and provider timeout recovery.
 
-The interview-panel review added regressions for negated orders, mixed price questions, ambiguous multi-item edits, unnamed quantity corrections, refusals of substitutions and callbacks, and questions that sound like confirmation. It also checks stale-response recovery, a single attempt per callback appointment, separation of workbook snapshots, same-origin browser access, and confinement of model assistance to catalogue questions.
+The interview-panel review added regressions for negated orders, mixed price questions, ambiguous multi-item edits, unnamed quantity corrections, refusals of substitutions and callbacks, and questions that sound like confirmation. It also checks stale-response recovery, a single attempt per callback appointment, separation of workbook snapshots, same-origin browser access, and confinement of model assistance to opening replies and catalogue questions.
 
 The business policy regressions verify that stock statements and margin questions leave the draft unchanged, delivery conditions persist across later turns, a referral keeps the original condition, and lowering a cap invalidates the old read-back. They cover a ₹700 cap blocking a ₹880 draft until the retailer reduces it to ₹528, ambiguous budget wording, acceptance of one named historical quantity, and a delivery complaint followed by contact suppression that preserves the already confirmed order. These cases use transcript input.
 
 The Chromium transcript rehearsal used the real interface and API and recovered from an injected lost turn response without repeating the turn. It showed a pending delivery condition and its explicit withdrawal. After an English quantity correction, it displayed a spending limit below the draft total and blocked the read-back until the cap was revised. The correct read-back and confirmation produced the ₹2,808 receipt in `sample-order.json`. The browser returned no uncaught JavaScript errors. The workspace fit desktop, tablet and phone viewports down to 320 pixels. Escape dismissed the rehearsal dialog and restored focus. Returning to the queue focused the selected retailer.
 
-The Sarvam adapter was exercised with simulated HTTP responses and an injected timeout. This validates application wiring, JSON shape and safe retry behavior. Account access and provider audio quality require a credentialed run.
+## Sarvam voice evidence
+
+The credentialed test received real Saaras speech-start, partial, speech-end and final events. Bulbul returned streamed MP3 audio. The [browser rehearsal](sarvam-voice-desk.png) sent a generated Hindi microphone fixture through live recognition, used typed fallback for later retailer turns, and captured the ₹2,808 order. An injected speech-start event interrupted the read-back and blocked confirmation until a fresh summary finished. The separate adapter tests check HTTP failure and retry behavior with simulated responses. Physical microphones, retailer accents and real telephone networks remain pilot checks.
+
+With the revised turn timing, live Saaras treated a generated Hindi identity sentence containing an inserted 850 ms pause as one utterance. A browser regression injected two fragments of the identity reply and verified that they reached the server together. The reported “मैं Marico Set Wet का order संभालता हूँ” continuation kept the basket and follow-up queue empty. An ordinary Hindi stock question took 2.90 seconds with the previous voice setup and 2.48 seconds with the revised setup in a single comparison using the same text. Read-backs use a separate, steadier pace.
+
+In a December 10 Chromium rehearsal, a generated “नमस्ते” picked up the ringing call on an interim transcript. The same microphone remained open for the identity reply. In this single run, microphone setup took 332 ms and pickup detection to the start of greeting playback took 1,096 ms. The short permission reply went from final transcript to API submission in 142 ms with the 140 ms grace. Ordinary turns in the same run took 351–356 ms at that stage. The dialogue round trip was 83–100 ms across five turns. Playback started after 637 ms for one streamed ordinary reply and 2,786 ms for one buffered read-back. Some regression turns and the read-back interruption were injected. These numbers describe the test environment and the browser playback event. [Browser timing export](duplex-latency.json)
+
+A second Chromium rehearsal verified a generated Hindi and English identity sentence about handling Friends Provisions’ orders. An injected “हां हां बोलिए” advanced to the stock conversation before the permission prompt finished. Final transcript to submission took 142 ms for that turn and the dialogue request took 96 ms. A separate live test of eight synthetic text replies checked unfamiliar wording for identity and permission, including statements that merely acknowledged hearing the agent. All eight matched the expected action in one run. Median interpretation time was 333 ms, with a range of 296–390 ms, including the provider request. These timings exclude speech recognition and playback.
+
+The speaker protection regression injected a spurious speech event and transcript during greeting playback. The browser kept playing the greeting and recorded no retailer turn. In headset mode, it ignored a transcript matching its own read-back, interrupted when distinct words arrived, and required a complete fresh read-back before confirmation. The transcript browser rehearsal also ended a call and started a fresh one with **Rehearse again**. These browser tests use generated audio and injected speech events. They do not measure the acoustics of a physical speaker and microphone.
+
+The order dialogue regressions replay the Mahalaxmi Kirana Store transcript. The agent keeps regular and Advansed Parachute requests pending across pack clarification. For a selected Jasmine pack, it asks which count to use when the retailer says 50 and 15, then applies “As I said, 15” to that pack. The complete paired order test rejects 30 regular 200 ml bottles at the mapped distributor’s stock of eight and confirms a two-line basket only after read-back.
+
+## Conversation quality regressions
+
+A December 10 review replayed two retailer calls in which the agent repeated a pack question, ignored questions about other products and mixed up quantities. The cause was a pending question that captured every later turn it could not interpret. Nineteen conversation regressions in `tests/test_conversation.py` now cover the fixes:
+
+- **Questions get answers.** Questions about stock, price, pack lists, product descriptions, other oils, other companies, running total, draft contents and the caller’s identity are each answered during an open pack choice. The open question then resumes.
+- **No loops.** Two unclear replies drop the pending question and offer other help.
+- **Add-on offers.** A bare count after an add-on offer applies to the offered item. A correction such as “make that 15” still targets the last line.
+- **Basket safety.** “नहीं” in the middle of an order never discards the basket. A “no” after the read-back holds checkout.
+- **Counts.** The same count spoken twice for one pack is not treated as a conflict. Imperatives such as “डाल दो” are not read as the number two.
+- **Confirmation.** Natural Hindi confirmation places an order after a heard read-back. A soft “ok” does not.
+- **Opening and callbacks.** Romanised Hindi price, total, product and callback questions are handled, and so are natural identity replies such as “हाँ जी, मैं ही देखता हूँ”.
+
+The Friends Provisions transcript replays end to end to a ₹9,000 two-line order. A live run of six romanised Hindi questions against the Sarvam conversation model confirmed that it classified an identity question that the rules missed. It added no order lines.
+
+The interface was restyled using the IBM Carbon g10 tokens and components described in the README. Both the transcript and the Sarvam Chromium rehearsals passed after the restyle at 1440, 1024, 768, 390 and 320 pixel widths.
 
 ## Local voice evidence
 

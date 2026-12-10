@@ -12,25 +12,41 @@ python3 -m venv .venv
 .venv/bin/python app.py
 ```
 
-Open **http://127.0.0.1:8000**. The app only listens on localhost. Default mode is **Transcript rehearsal**, which runs the complete call, scheduling and order workflow using typed retailer turns.
+Open **http://127.0.0.1:8000**. The app only listens on localhost. It selects **Sarvam voice** when a key is configured. Without voice configuration, **Transcript rehearsal** runs the complete call, scheduling and order workflow with typed retailer turns.
 
-### Voice modes
+### Sarvam live demo
 
-| Mode | Setup | What it uses |
-|---|---|---|
-| **Local voice** | Install the optional dependencies and download weights once using the commands below. | Faster Whisper small for speech recognition, Piper for English/Hindi/Tamil speech, local dialogue rules. Audio inference runs on the machine. |
-| **Sarvam voice** | Set `SARVAM_API_KEY` in the server environment and run `app.py`. The key is used only on the server. | Saaras v4 speech recognition, Bulbul v4 Flash speech synthesis and an optional model call for unresolved catalogue questions. Known turns go straight to the rules. |
-| **Browser voice** | Select it in a browser with working speech recognition and a voice for the selected language. | Browser speech input and playback with the local dialogue rules. Availability and network use depend on the browser. |
+Put `SARVAM_API_KEY=your_key_here` in `.env` next to `app.py`. Git ignores this file. Start the app with base dependencies only, without `--local-models`.
 
 ```sh
-.venv/bin/python -m pip install -r requirements-local.txt
-.venv/bin/python scripts/download_voice_models.py
-.venv/bin/python app.py --local-models instance/models
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python app.py --db instance/sarvam-rehearsal.sqlite3
 ```
 
-The local model download is roughly 650–700 MB. The first turn may take longer while the models load. Use Chrome or Chromium at localhost and allow microphone access. Click **Start microphone**, speak one short turn, then **Stop and send**. In browser mode, set the microphone language if the recognition service needs it. In server voice modes, the agent starts playback automatically when the browser allows it. **Replay assistant** can repeat the latest response. A voice read-back becomes eligible for confirmation after playback completes. Transcript rehearsal has a manual **Mark read-back as read** control.
+Place a **Sarvam voice** call, allow microphone access and say “hello” when you hear the ring. A recognized greeting picks up the simulated call. The default speaker setting pauses microphone input while the assistant speaks and resumes it automatically. With headphones, check **Allow interruptions with headphones** to speak over a reply. The desk waits for recognized words that differ from the assistant’s audio before interrupting. **Record one turn** and **Type a fallback reply** are available after connecting. Use **End call**, then **Rehearse again** to repeat an ended practice call immediately. **Rehearse again** is also available when you select that retailer in the queue.
 
-The download script saves the upstream Piper model cards alongside the weights. The local voices are evaluation assets. Review their terms before a commercial rollout. On Windows, use the virtual environment's `.venv\Scripts\python.exe` in place of `.venv/bin/python`.
+Sarvam waits for about 1.45 seconds of silence. The desk joins nearby transcripts and varies its additional wait by the wording and call phase. A short verification or permission answer waits 140 ms, a regular turn 350 ms, and a phrase ending mid-thought can wait 650 ms. A standalone invitation like “बोलिए” can advance the opening after identity is verified. Short answers that depend on the previous prompt require it to finish. If you interrupt a read-back, let the repeated summary finish before confirming. Use headphones to reduce speaker echo.
+
+Open **Call timings** for microphone setup, pickup to first audio, and per-turn latency and interruption counts. The downloadable JSON includes the measured stages for the current browser call. Speech-end estimates use Sarvam’s audio timestamps mapped to the browser’s capture clock. Playback start uses the browser event and can differ from the time sound reaches the listener.
+
+The server proxies microphone audio to [Saaras realtime recognition](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe/realtime/ws) and streams ordinary replies from [Bulbul HTTP streaming](https://docs.sarvam.ai/api-reference/text-to-speech/convert-stream). Confirmation read-backs are fully downloaded before playback so a partial stream cannot unlock an order. The same Sarvam key supports [structured language-model interpretation](https://docs.sarvam.ai/api-reference/chat/chat-completions-v2) for unfamiliar replies to completed opening questions and unresolved catalogue questions. The server validates the suggested intent and its supporting words. Replies use localized prompts populated from the current call and workbook. The desk rephrases unclear opening questions and closes politely after three unclear attempts at a question the retailer heard.
+
+### Conversation behavior
+
+The agent speaks politely and ends every reply with one clear question, so the retailer always knows what is needed next. It answers questions at any point in the order, then returns to the open question:
+
+- **Catalogue:** “Saffola Gold available है?” lists each pack with its distributor stock. “Nihar का rate बताओ” lists each pack’s billing price. “Livon क्या है?” describes the product family and its packs. “और कौन से oils हैं?” lists stocked oils not already ordered. Questions about other companies’ products are declined politely.
+- **Order state:** “total कितना हुआ?”, “मेरे order में क्या है?” and “add किया है क्या?” are answered from the draft. A pending add-on offer is repeated afterwards, so “ठीक है 2 दे दो” applies to the offered item rather than the previous line.
+- **Who is calling:** “आप कौन बोल रहे हो?” is answered in the opening and during the order.
+- **No loops:** an unclear reply re-asks the open question once. A second unclear reply drops that question and offers other help instead of repeating it.
+- **No silent loss:** a bare “नहीं” mid-order answers the last question (skip that line, or hold the read-back). It never ends the call or clears the basket. Only a “no” with nothing in progress ends the call.
+- **Natural confirmation:** “हाँ order लगा दो”, “बिल्कुल लगा दीजिए” or “yes, go ahead” after a heard read-back places the order. A soft “ok” or “correct” does not.
+
+With Sarvam configured, the model can also classify unfamiliar wording for these questions. Its output is limited to question intents and copied product words. It cannot add, change, remove or confirm an order line.
+
+### Interface
+
+The desk uses the [IBM Carbon Design System](https://carbondesignsystem.com/) g10 theme: its published [colour tokens](https://carbondesignsystem.com/elements/color/tokens/), productive [type scale](https://carbondesignsystem.com/elements/typography/type-sets/), UI shell, tags, progress indicator, data table and inline notifications. Text is set in IBM Plex Sans, Plex Sans Devanagari and Plex Mono. The fonts are bundled in `marico/static/fonts` under the SIL Open Font License, so the page makes no external requests. The call header shows a five-step progress indicator from contact verification to outcome.
 
 ## Three-minute demo
 
@@ -45,7 +61,7 @@ In the local speech rehearsal the Hindi pack-size phrase needed clarification. R
 Use a **new database path** for an independent demo or a different workbook. A completed call affects scheduling cooldown, the distributor balance and any follow-ups in its database. A database records its workbook fingerprint so a later import cannot silently combine different catalogue and stock snapshots.
 
 ```sh
-.venv/bin/python app.py --local-models instance/models --db instance/rehearsal-2.sqlite3
+.venv/bin/python app.py --db instance/rehearsal-2.sqlite3
 ```
 
 ## Architecture
@@ -79,10 +95,12 @@ The API tests cover the 19 workbook cases and additional order, scheduling and p
 PYTHON=.venv/bin/python CHROMIUM=chromium node tests/browser_smoke.mjs
 ```
 
-After downloading the local weights, the audio verification script replays generated retailer speech through the real recognition, order and playback stack. It writes the recognized utterances, outcomes and backend timings to a JSON report.
+The optional offline adapter is available for local evaluation. Its audio verification script writes recognized utterances, outcomes and backend timings to a JSON report.
 
 ```sh
+.venv/bin/python -m pip install -r requirements-local.txt
+.venv/bin/python scripts/download_voice_models.py
 .venv/bin/python scripts/verify_local_voice.py
 ```
 
-See the [case study](CASE_STUDY.md) for the sales rules and production plan, and the [evaluation](submission/Evaluation.md) for test results and limitations. The [sample order](submission/sample-order.json) shows the distributor-facing receipt and the [browser capture](submission/local-voice-desk.png) shows the completed voice rehearsal.
+See the [case study](CASE_STUDY.md) for the sales rules and production plan, and the [evaluation](submission/Evaluation.md) for test results and limitations. The [sample order](submission/sample-order.json) shows the distributor-facing receipt and the [browser capture](submission/sarvam-voice-desk.png) shows the completed Sarvam rehearsal.

@@ -1,0 +1,45 @@
+{
+  "call_id": "5a91b36b-af8c-40a1-8517-67b2513bf693",
+  "interruptions": 3,
+  "capture_errors": 0,
+  "turns": [
+    {
+      "grace_ms": 350,
+      "speech_end_to_final_ms": 283,
+      "vad_end_to_final_ms": 242,
+      "final_to_submit_ms": 356,
+      "dialogue_http_ms": 100
+    },
+    {
+      "grace_ms": 350,
+      "vad_end_to_final_ms": 0,
+      "final_to_submit_ms": 351,
+      "dialogue_http_ms": 83,
+      "reply_to_audio_ms": 637,
+      "final_to_audio_ms": 1076
+    },
+    {
+      "grace_ms": 140,
+      "vad_end_to_final_ms": 0,
+      "final_to_submit_ms": 142,
+      "dialogue_http_ms": 95
+    },
+    {
+      "grace_ms": 350,
+      "vad_end_to_final_ms": 0,
+      "final_to_submit_ms": 352,
+      "dialogue_http_ms": 99
+    },
+    {
+      "grace_ms": 350,
+      "vad_end_to_final_ms": 0,
+      "final_to_submit_ms": 354,
+      "dialogue_http_ms": 99,
+      "reply_to_audio_ms": 2786,
+      "final_to_audio_ms": 3242
+    }
+  ],
+  "microphone_ready_ms": 332,
+  "pickup_signal": "greeting_partial",
+  "pickup_to_audio_ms": 1096
+}

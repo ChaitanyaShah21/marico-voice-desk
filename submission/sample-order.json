@@ -1,8 +1,8 @@
 {
   "basket_revision": 3,
-  "call_id": "64cae998-f8fc-41c4-88d0-7f2afb66b256",
+  "call_id": "5a91b36b-af8c-40a1-8517-67b2513bf693",
   "confirmation_status": "confirmed",
-  "confirmed_at": "2026-12-09T21:47:52+05:30",
+  "confirmed_at": "2026-12-10T13:04:52+05:30",
   "currency": "INR",
   "distributor_id": "D001",
   "integration_status": "captured_in_simulator",
@@ -26,7 +26,7 @@
       "unit_billing_price_inr": 84
     }
   ],
-  "order_id": "ORD-4890CB77FAE7",
+  "order_id": "ORD-2EBBBBB0EEE6",
   "order_value_inr": 2808,
   "retailer_id": "R003"
 }
