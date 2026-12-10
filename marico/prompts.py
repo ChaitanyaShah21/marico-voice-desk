@@ -104,9 +104,9 @@ MESSAGES = {
         "சந்தைத் தகவலை பகிர்ந்ததற்கு நன்றி. அதை பதிவு செய்துள்ளேன்.",
     ),
     "discount": (
-        "I can share the distributor billing price, but I can’t approve discounts. Would you like a sales representative to discuss it with you?",
-        "मैं डिस्ट्रीब्यूटर का बिलिंग रेट बता सकता हूँ, लेकिन छूट तय नहीं कर सकता। क्या छूट के बारे में सेल्स प्रतिनिधि आपसे बात करें?",
-        "பதிவில் உள்ள விநியோகஸ்தர் விலையைச் சொல்ல முடியும். தள்ளுபடி பற்றி விற்பனைப் பிரதிநிதி தொடர்புகொள்ளட்டுமா?",
+        "I don’t have any scheme or discount information on this call. The price I quote is the distributor billing price. Would you like a sales representative to tell you about current schemes?",
+        "माफ़ कीजिए, इस कॉल पर मेरे पास किसी स्कीम या छूट की जानकारी नहीं है। मैं जो रेट बताता हूँ, वह डिस्ट्रीब्यूटर का बिलिंग रेट है। क्या सेल्स प्रतिनिधि आपको चल रही स्कीम के बारे में बताएँ?",
+        "மன்னிக்கவும், இந்த அழைப்பில் திட்டம் அல்லது தள்ளுபடி தகவல் இல்லை. நான் சொல்லும் விலை விநியோகஸ்தர் விலை. தற்போதைய திட்டங்களைப் பற்றி விற்பனைப் பிரதிநிதி சொல்லட்டுமா?",
     ),
     "language": (
         "Of course, we can continue in English.",
@@ -333,10 +333,30 @@ MESSAGES = {
         "जी ज़रूर, डिस्ट्रीब्यूटर के पास {items} जैसे सामान उपलब्ध हैं। किसके बारे में बताऊँ?",
         "உங்கள் விநியோகஸ்தரிடம் {items} போன்ற பொருட்கள் உள்ளன. எதைப் பற்றி சொல்லலாம்?",
     ),
-    "browse_oils": (
-        "Of course. The oils in stock include {items}. Which one shall I check for you?",
-        "जी ज़रूर, तेल में {items} स्टॉक में हैं। इनमें से किसका पैक देखूँ?",
-        "எண்ணெய் வகைகளில் {items} ஆகியவை இருப்பில் உள்ளன. எதைப் பார்க்கலாம்?",
+    "browse_range": (
+        "Of course. In {range}, your distributor has {items}. Which one shall I check for you?",
+        "जी ज़रूर, {range} में डिस्ट्रीब्यूटर के पास {items} उपलब्ध हैं। इनमें से किसका पैक देखूँ?",
+        "{range} வகையில் உங்கள் விநியோகஸ்தரிடம் {items} உள்ளன. எதைப் பார்க்கலாம்?",
+    ),
+    "range_line": (
+        "{range}: {items}",
+        "{range} में {items}",
+        "{range}: {items}",
+    ),
+    "browse_overview": (
+        "Of course. Your distributor stocks these ranges. {ranges}. Which range or product shall I go through?",
+        "जी ज़रूर, डिस्ट्रीब्यूटर के पास ये सामान हैं। {ranges}। किस श्रेणी या सामान के बारे में बताऊँ?",
+        "உங்கள் விநியோகஸ்தரிடம் இந்த வகைகள் உள்ளன. {ranges}. எந்த வகையைப் பார்க்கலாம்?",
+    ),
+    "demand": (
+        "Among shops supplied by your distributor, the biggest monthly sellers that are in stock are {items}. Shall I check one of these for you?",
+        "आपके डिस्ट्रीब्यूटर से माल लेने वाली दुकानों में हर महीने सबसे ज़्यादा {items} बिकते हैं, और ये स्टॉक में हैं। क्या इनमें से कोई देखूँ?",
+        "உங்கள் விநியோகஸ்தரிடம் வாங்கும் கடைகளில் மாதந்தோறும் அதிகம் விற்பவை {items}. இவை இருப்பில் உள்ளன. ஏதாவது பார்க்கலாமா?",
+    ),
+    "demand_range": (
+        "In {range}, the biggest monthly sellers among shops supplied by your distributor are {items}. Shall I check one of these for you?",
+        "{range} में आपके डिस्ट्रीब्यूटर की दुकानों पर हर महीने सबसे ज़्यादा {items} बिकते हैं। क्या इनमें से कोई देखूँ?",
+        "{range} வகையில் மாதந்தோறும் அதிகம் விற்பவை {items}. ஏதாவது பார்க்கலாமா?",
     ),
     "browse_empty": (
         "I’m sorry, I couldn’t find anything in stock for that. Is there another product I can check for you?",
@@ -465,6 +485,14 @@ CATEGORY_NAMES = {
     "foods": ("foods", "खाद्य", "உணவு"),
     "personal care": ("personal care", "पर्सनल केयर", "தனிநபர் பராமரிப்பு"),
 }
+RANGE_NAMES = {
+    "coconut_oil": ("coconut oil", "नारियल तेल", "தேங்காய் எண்ணெய்"),
+    "edible_oil": ("cooking oil", "खाने के तेल", "சமையல் எண்ணெய்"),
+    "oil": ("oils", "तेल", "எண்ணெய்"),
+    "foods": ("foods", "खाने के सामान", "உணவு"),
+    "personal_care": ("personal care", "पर्सनल केयर", "தனிநபர் பராமரிப்பு"),
+    "hair_care": ("hair care", "बालों की देखभाल", "முடி பராமரிப்பு"),
+}
 OR_WORDS = {"en-IN": " or ", "hi-IN": " या ", "ta-IN": " அல்லது "}
 AND_WORDS = {"en-IN": " and ", "hi-IN": " और ", "ta-IN": " மற்றும் "}
 
@@ -498,6 +526,10 @@ def spoken_product(locale, product, *, with_pack=True):
 
 def spoken_unit(locale, product):
     return UNIT_NAMES.get(product.unit, ("packs", "पैक", "பேக்"))[INDEX[locale]]
+
+
+def range_name(locale, key):
+    return RANGE_NAMES[key][INDEX[locale]]
 
 
 def spoken_category(locale, product):

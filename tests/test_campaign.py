@@ -453,7 +453,7 @@ class CampaignTests(unittest.TestCase):
         call = self.call()
         call.say("Parachute 500 ml ka stock kam hai")
         reply = call.say("Send a few more than last time")
-        self.assertIn("कितने", reply)
+        self.assertIn("how many", reply)  # An English turn gets an English reply.
         self.assertEqual(call.basket, {})
         self.confirmed_count(0)
 

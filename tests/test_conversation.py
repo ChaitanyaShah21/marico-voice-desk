@@ -185,6 +185,54 @@ class ConversationTests(unittest.TestCase):
         call.say("kal 11 baje")
         self.assertEqual(call.call["outcome"], "callback_queued")
 
+    def test_open_ended_and_category_browsing(self):
+        call = self.call()
+        overview = call.say("kya kya samaan available hai?")
+        for expected in ("नारियल तेल", "खाने के तेल", "खाने के सामान", "पर्सनल केयर", "Livon Serum", "Saffola Oats"):
+            self.assertIn(expected, overview)
+        foods = call.say("foods mein kya kya hai?")
+        self.assertIn("Peanut Butter", foods)
+        self.assertNotIn("Coconut Oil", foods)
+        care = call.say("personal care ke kaun se products hain?")
+        self.assertIn("Set Wet Deodorant", care)
+        self.assertNotIn("Saffola", care)
+        hair = call.say("hair care mein kya milega?")
+        self.assertIn("Livon Serum", hair)
+        self.assertNotIn("Deodorant", hair)
+        oils = call.say("तेल में कौन कौन से products हैं?")
+        self.assertIn("Nihar", oils)
+        self.assertNotIn("Oats", oils)
+        self.assertEqual(call.basket, {})
+
+    def test_demand_question_uses_distributor_purchase_history(self):
+        call = self.call("R064", "10:30", locale="en-IN")
+        demand = call.say("What products are in demand?")
+        self.assertIn("Saffola Gold 5 litre", demand)
+        self.assertIn("distributor", demand)
+        self.assertIn("136", call.say("Parachute 1 litre"))
+        call.say("Send 4")
+        self.assertEqual(call.basket, {"P003": 4})
+        hindi = self.call()
+        self.assertIn("तेल में", hindi.say("oil mein kya zyada bikta hai?"))
+        self.assertIn("बिकते हैं", hindi.say("आजकल क्या ज़्यादा बिक रहा है?"))
+
+    def test_offer_and_scheme_questions_are_answered_honestly(self):
+        call = self.call()
+        for question in ("kisi product par discount hai kya?", "कोई scheme चल रही है क्या?"):
+            reply = call.say(question)
+            self.assertIn("स्कीम", reply)
+            self.assertIn("प्रतिनिधि", reply)
+        english = self.call("R064", "10:30", locale="en-IN")
+        self.assertIn("scheme", english.say("Any offers going on?"))
+        self.assertEqual(english.call["tasks"], [])
+        self.assertEqual(english.call["status"], "connected")
+
+    def test_taking_the_offer_accepts_the_add_on(self):
+        call = self.call("R064", "10:30", locale="en-IN")
+        call.say("Send 10 Parachute 500 ml")
+        call.say("I'll take the offer")
+        self.assertEqual(call.basket, {"P001": 10, "P006": 9})
+
     def test_retailer_transcript_with_two_parachute_variants(self):
         # Replays the reported Friends Provisions call end to end.
         call = self.call(shop=False)

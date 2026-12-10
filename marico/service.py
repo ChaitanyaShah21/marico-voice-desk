@@ -30,7 +30,7 @@ def can_interrupt(turn, utterance, state):
     if turn.intent == "continue":
         return not (state["summary"] or state["offer"] or state["pending"])
     if turn.intent in {"paired_order", "paired_quantity", "paired_choice", "browse", "basket_question", "skip_offer",
-                       "total_question", "product_question"}:
+                       "total_question", "product_question", "demand"}:
         return True
     if turn.intent in {"quote", "discover"} and any_phrase(normalize(utterance), PRICE + PACK_OPTIONS + STOCK_QUESTION):
         return True

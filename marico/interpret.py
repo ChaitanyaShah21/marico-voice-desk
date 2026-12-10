@@ -174,9 +174,39 @@ CATALOGUE_BROWSE = ("what else", "what products", "which products", "what items"
                     "which other", "other oils", "which oils", "what oils", "what all", "what do you have",
                     "what have you got", "what can i order", "product list", "क्या क्या", "और कौन से", "और कौन सा",
                     "कौन कौन से", "कौन से तेल", "कौन सा तेल", "kaun kaun se", "kya kya", "इसके अलावा", "दूसरे",
-                    "क्या मिलता", "which brands", "what brands", "कौन सी कंपनी", "कौन से brand", "வேறு")
+                    "क्या मिलता", "kaun se products", "konse products", "kaunse products", "which brands", "what brands", "कौन सी कंपनी", "कौन से brand", "வேறு")
 PACK_WORDS = ("pack", "packs", "size", "sizes", "पैक", "साइज़", "साइज", "பேக்", "அளவு")
-OIL_WORDS = ("oil", "oils", "तेल", "எண்ணெய்")
+OIL_WORDS = ("oil", "oils", "tel", "तेल", "எண்ணெய்")
+# Most specific range first. Each predicate selects catalogue products for a spoken range.
+CATEGORIES = (
+    ("coconut_oil", ("coconut oil", "hair oil", "nariyal", "नारियल", "बालों का तेल", "baalon ka tel", "தேங்காய் எண்ணெய்"),
+     lambda product: product.category.casefold() == "coconut oil"),
+    ("edible_oil", ("edible oil", "cooking oil", "khane ka tel", "खाने का तेल", "refined", "रिफाइंड", "சமையல் எண்ணெய்"),
+     lambda product: product.category.casefold() == "edible oil"),
+    ("hair_care", ("hair care", "haircare", "hair products", "बालों", "baalon", "balo", "हेयर केयर"),
+     lambda product: product.category.casefold() == "coconut oil" or "hair" in product.name.casefold()
+     or "serum" in product.name.casefold()),
+    ("personal_care", ("personal care", "पर्सनल केयर", "grooming", "cosmetic", "cosmetics", "beauty"),
+     lambda product: product.category.casefold() == "personal care"),
+    ("foods", ("food", "foods", "khane ka saman", "khane ki cheez", "खाने का सामान", "खाने की चीज़", "breakfast",
+               "nashta", "नाश्ता", "खाद्य", "உணவு"),
+     lambda product: product.category.casefold() == "foods"),
+    ("oil", OIL_WORDS, lambda product: product.category.casefold().endswith("oil")),
+)
+BROWSE_CUES = ("kya kya", "kya hai", "kya milega", "kaun se", "kaun kaun", "konse", "kaunse", "which", "what",
+               "क्या", "कौन", "मिलेगा", "milta", "available", "उपलब्ध", "do you have", "have you got", "என்ன")
+DEMAND = ("demand", "zyada bik", "jyada bik", "ज़्यादा बिक", "ज्यादा बिक", "selling well", "sells well", "selling fast",
+          "fast moving", "fast selling", "popular", "trending", "chal raha", "chalta hai", "चल रहा", "चलता है",
+          "best seller", "bestseller", "best selling", "most sold", "sells the most", "what sells", "sabse zyada bik",
+          "सबसे ज़्यादा बिक", "सबसे ज्यादा बिक", "अच्छा चलता", "अच्छा बिक", "achha bik", "hot item")
+TAKE_OFFER = ("take the offer", "i ll take it", "i will take it", "i ll take that", "add that too", "add it",
+              "le lo", "le lenge", "le lunga", "ले लो", "ले लेंगे", "ले लूँगा", "ले लीजिए", "डाल दो", "daal do")
+OFFER_QUESTION = ("offer", "offers", "ऑफर", "deal", "deals", "promotion", "promotions", "cashback")
+
+
+def category_of(text):
+    """The most specific spoken product range in a normalized utterance, or None."""
+    return next(((key, keep) for key, phrases, keep in CATEGORIES if any_phrase(text, phrases)), (None, None))
 OTHER_COMPANIES = ("other companies", "other manufacturers", "non marico", "दूसरी कंपनियों", "दूसरी कंपनी",
                    "दूसरे कंपनियों", "दूसरे companies", "दूसरी companies", "பிற நிறுவனங்கள்")
 BASKET_QUESTION = ("in my basket", "in my draft", "already in the order", "did you add", "have you added",
@@ -202,7 +232,7 @@ REORDER = (
     "running low", "low stock", "short on", "what do you suggest", "suggest", "recommend", "what should i order",
     "stock kam", "kam hai", "खत्म", "कम है", "क्या लेना", "kurai", "குறைவு",
 )
-RECOMMEND = ("suggest", "recommend", "what should i order", "क्या लेना") + BESTSELLER
+RECOMMEND = ("suggest", "recommend", "what should i order", "क्या लेना")
 VAGUE = (
     "a few", "few more", "some more", "couple more", "usual amount", "the usual", "same as last time",
     "thoda aur", "thode aur", "थोड़ा और", "थोड़े और", "kuch aur", "more than last time", "சில",
@@ -554,6 +584,14 @@ def switch_only(text):
     )
 
 
+HINGLISH = set("""
+    haan han ha ji nahi nahin kya hai hain ka ke ki mein me de do dijiye chahiye kar karo karna bhej bhejo aur bhi
+    wala wali wale kitna kitne kaun kaunse konse koi sab abhi kal theek thik accha achha bolo boliye bolie mujhe mera
+    mere hum aap tum yeh woh ye wo se par pe ko tak baad pehle zyada jyada kam bahut samaan saman maal laga dena
+    lena rakh daal dal bata batao milega chal raha rahi tha thi hoga hogi lo le diya liya hua hui wahi vahi bas ek
+""".split())
+
+
 def detected_locale(text, current, speech_locale=None):
     explicit = explicit_locale(text)
     if explicit:
@@ -567,6 +605,9 @@ def detected_locale(text, current, speech_locale=None):
     if len(text.split()) >= 3:
         if speech_locale in LOCALES:
             return speech_locale
+        words = [word for word in text.split() if not word.replace(".", "").isdigit()]
+        if len(words) >= 3 and all(word.isascii() for word in words) and not set(words) & HINGLISH:
+            return "en-IN"
         if any_phrase(text, ("actually", "could you", "can you", "can i", "i m", "i am", "make that",
                              "please", "i need", "i want", "instead", "what is", "what s", "tomorrow",
                              "how much", "how many", "give me", "do you have", "which", "what", "send me",
@@ -631,8 +672,14 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
             return turn("total_question")
         detected, reference = match_products(catalogue, utterance)
         pack_question = reference and any_phrase(text, PACK_WORDS)
+        if any_phrase(text, DEMAND + BESTSELLER) and not numbers and not any_phrase(text, STRONG_PRICE) and not any_phrase(text, ORDER_ACTIONS[:4]):
+            return turn("demand")
+        brand_named = any(contains(text, form) for form in BRAND_FORMS)
+        category, _ = category_of(text)
         if ((question or any_phrase(text, STOCK_QUESTION)) and not pack_question
                 and any_phrase(text, CATALOGUE_BROWSE + OTHER_COMPANIES)):
+            return turn("browse")
+        if category and not brand_named and not numbers and not pack_question and any_phrase(text, BROWSE_CUES):
             return turn("browse")
         if (not reference and not numbers and any_phrase(text, OIL_WORDS)
                 and any_phrase(text, ORDER_ACTIONS + ("some", "कुछ", "थोड़ा"))):
@@ -642,6 +689,8 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
             return turn("product_question", (Edit(utterance),))
         if state.get("offer") and any_phrase(text, OFFER_REFUSAL) and not any_phrase(text, ORDER_ACTIONS):
             return turn("skip_offer")
+        if state.get("offer") and not numbers and not question and any_phrase(text, TAKE_OFFER):
+            return turn("affirm")
     if text in {"no", "nope", "nahi", "nahin", "नहीं", "இல்லை"} or any_phrase(text, DECLINE):
         return turn("decline")
     if any_phrase(text, HOLD_ORDER) and not any_phrase(text, ("don't want to spend", "do not want to spend")):
@@ -691,7 +740,9 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
     total_cap = any_phrase(text, CAP_WORDS) and (has_currency or any_phrase(text, ("total", "bill", "basket value")))
     if any_phrase(text, BUDGET_WORDS) or total_cap or budget_answer:
         return Turn("budget", locale, explicit_language=explicit, budget_paise=budget_amount(utterance))
-    if any_phrase(text, ("discount", "scheme", "छूट", "தள்ளுபடி")):
+    if any_phrase(text, ("discount", "scheme", "schemes", "स्कीम", "छूट", "தள்ளுபடி")) or (
+        any_phrase(text, OFFER_QUESTION) and (question or any_phrase(text, ("any", "koi", "कोई", "kya", "क्या", "chal", "चल")))
+    ):
         return turn("discount")
     if any_phrase(text, PRODUCT_INFORMATION):
         return turn("product_information")
@@ -758,7 +809,7 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
         return turn("quote", tuple(edits))
     if any_phrase(text, PACK_OPTIONS) or stock_question:
         return turn("discover", tuple(edits))
-    if any_phrase(text, REORDER + BESTSELLER) and not any(edit.quantity is not None or edit.operation == "remove" for edit in edits):
+    if any_phrase(text, REORDER) and not any(edit.quantity is not None or edit.operation == "remove" for edit in edits):
         if edits or any_phrase(text, RECOMMEND):
             return turn("recommend", tuple(edits))
         return turn("needs")

@@ -8,10 +8,13 @@ from uuid import uuid4
 
 from .catalogue import IST, LANGUAGES, rupees
 from .interpret import (
-    BRAND_FORMS, CORRECTION, OFFER_REFUSAL, OIL_WORDS, OTHER_COMPANIES, Edit, any_phrase, is_order_confirmation,
+    BRAND_FORMS, CATEGORIES, CORRECTION, OFFER_REFUSAL, OTHER_COMPANIES, Edit, any_phrase, category_of,
+    is_order_confirmation,
     match_products, normalize, parse_number,
 )
-from .prompts import choice_list, join_all, pretty_invoice, say, spoken_category, spoken_pack, spoken_product, spoken_unit
+from .prompts import (
+    choice_list, join_all, pretty_invoice, range_name, say, spoken_category, spoken_pack, spoken_product, spoken_unit,
+)
 
 QUESTION_INTENTS = {"identity_question", "total_question", "basket_question", "product_question"}
 ORDER_LINE_PENDING = {"product", "quantity", "stock"}
@@ -362,6 +365,8 @@ class Dialogue:
             return self.describe_product(turn.edits[0] if turn.edits else Edit())
         if intent == "browse":
             return self.browse_stock(utterance)
+        if intent == "demand":
+            return self.in_demand(utterance)
         if intent in {"discount", "product_information", "service_question", "margin_question", "message_question"}:
             reason = {
                 "discount": "Discount or scheme", "product_information": "Product label or specification",
@@ -638,21 +643,53 @@ class Dialogue:
             return info + " " + self.reply("add_any")
         return info + " " + self.resume()
 
+    def stocked(self, keep=lambda product: True):
+        return [product for product in self.catalogue.products.values()
+                if self.stock.get(product.sku, 0) >= product.minimum and keep(product)]
+
     def browse_stock(self, utterance):
         text = normalize(utterance)
         if any_phrase(text, OTHER_COMPANIES):
             return self.reply("stock_coverage")
-        oils = any_phrase(text, OIL_WORDS)
+        category, keep = category_of(text)
         brands = {brand for form, brand in BRAND_FORMS.items() if any_phrase(text, (form,))}
-        stocked = [product for product in self.catalogue.products.values()
-                   if self.stock.get(product.sku, 0) >= product.minimum
-                   and (not oils or product.category.casefold().endswith("oil"))
-                   and (not brands or product.brand in brands)]
+        if not category and not brands:
+            return self.range_overview()
+        stocked = self.stocked(lambda product: (not keep or keep(product)) and (not brands or product.brand in brands))
         in_draft = {self.catalogue.products[sku].name for sku in self.basket}
         options = list(dict.fromkeys(product.name for product in stocked if product.name not in in_draft))
         if not options:
             return self.reply("browse_empty" if not stocked else "browse_no_more")
-        return self.reply("browse_oils" if oils else "browse_items", items=", ".join(options[:5]))
+        items = join_all(self.locale, options[:6])
+        if category:
+            return self.reply("browse_range", range=range_name(self.locale, category), items=items)
+        return self.reply("browse_items", items=items)
+
+    def range_overview(self):
+        """For "what do you have?", name each range briefly instead of reading out twenty packs."""
+        parts = []
+        for key in ("coconut_oil", "edible_oil", "foods", "personal_care"):
+            keep = next(rule for name, _, rule in CATEGORIES if name == key)
+            names = list(dict.fromkeys(product.name for product in self.stocked(keep)))
+            if names:
+                parts.append(self.reply("range_line", range=range_name(self.locale, key),
+                                        items=join_all(self.locale, names[:3])))
+        if not parts:
+            return self.reply("browse_empty")
+        return self.reply("browse_overview", ranges="; ".join(parts))
+
+    def in_demand(self, utterance):
+        category, keep = category_of(normalize(utterance))
+        products = self.catalogue.popular(self.retailer.distributor, self.stock, keep=keep or (lambda product: True))
+        if not products:
+            return self.reply("no_recommendation")
+        self.state["pending"] = {"kind": "product", "choices": [p.sku for p in products], "previous": asdict(Edit()),
+                                 "catalogue_intent": "discover"}
+        self.state["offer"] = None
+        items = join_all(self.locale, [self.label(product.sku) for product in products])
+        if category:
+            return self.reply("demand_range", range=range_name(self.locale, category), items=items)
+        return self.reply("demand", items=items)
 
     def catalogue_answer(self, turn):
         if turn.edits:

@@ -217,6 +217,31 @@ class Catalogue:
             key=rank,
         )
 
+    def popular(self, distributor, available, *, keep=lambda product: True, limit=3):
+        """Rank in-stock products by monthly purchase value across shops served by the same distributor."""
+        def ranking(retailers):
+            value, shops = defaultdict(int), defaultdict(int)
+            for retailer in retailers:
+                for sku, purchase in self.history[retailer.id].items():
+                    value[sku] += purchase.monthly_quantity * self.products[sku].price
+                    shops[sku] += 1
+            return value, shops
+
+        peers = [retailer for retailer in self.retailers.values() if retailer.distributor == distributor]
+        value, shops = ranking(peers)
+        if len(value) < limit:
+            value, shops = ranking(self.retailers.values())
+        ranked = sorted(value, key=lambda sku: (-value[sku], -shops[sku], sku))
+        chosen, names = [], set()
+        for sku in ranked:
+            product = self.products[sku]
+            if available.get(sku, 0) >= product.minimum and keep(product) and product.name not in names:
+                chosen.append(product)
+                names.add(product.name)
+            if len(chosen) == limit:
+                break
+        return chosen
+
     def companion(self, retailer, basket, available, purchases, day):
         hint = retailer.opportunity.lower()
         choices = [

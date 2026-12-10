@@ -18,7 +18,7 @@ REALTIME_URL = "wss://api.sarvam.ai/speech-to-text-realtime/ws"
 KEYTERMS = ["Marico", "Parachute", "Saffola Gold", "Saffola Active", "Livon", "Set Wet", "Nihar", "Masala Oats"]
 # Questions only. The model can never add, change, remove or confirm an order line.
 CATALOGUE_INTENTS = ("discover", "quote", "recommend", "browse", "product_question", "basket_question",
-                     "total_question", "identity_question", "unknown")
+                     "total_question", "identity_question", "demand", "discount", "unknown")
 
 
 class ProviderError(Exception):
@@ -137,7 +137,8 @@ class Sarvam:
             "or what sells well, browse for asking which other products or oils are available, "
             "product_question for asking what a product is, basket_question for asking what is already in "
             "their order, total_question for asking the order total, identity_question for asking who is "
-            "calling. Return unknown for every other turn, including orders, quantities, yes or no answers "
+            "calling, demand for asking which products are popular or selling well, discount for asking about "
+            "discounts, schemes or offers. Return unknown for every other turn, including orders, quantities, yes or no answers "
             "and complaints. Copy the product phrase verbatim. Leave it empty for a general question "
             "or an explicit reference to the current product. "
             f"Catalogue labels: {labels}.",

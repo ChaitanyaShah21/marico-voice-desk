@@ -36,6 +36,9 @@ The server proxies microphone audio to [Saaras realtime recognition](https://doc
 The agent speaks politely and ends every reply with one clear question, so the retailer always knows what is needed next. It answers questions at any point in the order, then returns to the open question:
 
 - **Catalogue:** “Saffola Gold available है?” lists each pack with its distributor stock. “Nihar का rate बताओ” lists each pack’s billing price. “Livon क्या है?” describes the product family and its packs. “और कौन से oils हैं?” lists stocked oils not already ordered. Questions about other companies’ products are declined politely.
+- **Ranges and demand:** “kya kya samaan available hai?” names each range (coconut oil, cooking oil, foods, personal care) with its stocked products. “foods mein kya kya hai?”, “personal care ke kaun se products hain?” and “hair care mein kya milega?” list that range. “kaun se products ki demand zyada hai?” names the in-stock products with the highest monthly purchase value among shops on the same distributor, from the workbook’s purchase history.
+- **Offers and schemes:** the workbook has no scheme data, so “discount hai kya?”, “koi scheme chal rahi hai?” and “any offers?” get an honest answer that quotes the billing price and offers a sales representative.
+- **Language:** an English sentence gets an English reply and Hindi or Hinglish gets Hindi, whatever the retailer’s stated preference.
 - **Order state:** “total कितना हुआ?”, “मेरे order में क्या है?” and “add किया है क्या?” are answered from the draft. A pending add-on offer is repeated afterwards, so “ठीक है 2 दे दो” applies to the offered item rather than the previous line.
 - **Who is calling:** “आप कौन बोल रहे हो?” is answered in the opening and during the order.
 - **No loops:** an unclear reply re-asks the open question once. A second unclear reply drops that question and offers other help instead of repeating it.

@@ -2,7 +2,7 @@
 
 ## Automated evidence
 
-All 91 Flask and adapter tests passed on December 10, 2026. The suite runs against the original workbook and fresh temporary SQLite databases. The tests exercise all **19 supplied workbook scenarios** and targeted regressions, including ambiguous units and quantities, revised read-back, duplicate submission, competing stock commits, verified identity, immediate retry of ended rehearsals, no-answer retries, do-not-call and provider timeout recovery.
+All 95 Flask and adapter tests passed on December 10, 2026. The suite runs against the original workbook and fresh temporary SQLite databases. The tests exercise all **19 supplied workbook scenarios** and targeted regressions, including ambiguous units and quantities, revised read-back, duplicate submission, competing stock commits, verified identity, immediate retry of ended rehearsals, no-answer retries, do-not-call and provider timeout recovery.
 
 The interview-panel review added regressions for negated orders, mixed price questions, ambiguous multi-item edits, unnamed quantity corrections, refusals of substitutions and callbacks, and questions that sound like confirmation. It also checks stale-response recovery, a single attempt per callback appointment, separation of workbook snapshots, same-origin browser access, and confinement of model assistance to opening replies and catalogue questions.
 
@@ -26,7 +26,7 @@ The order dialogue regressions replay the Mahalaxmi Kirana Store transcript. The
 
 ## Conversation quality regressions
 
-A December 10 review replayed two retailer calls in which the agent repeated a pack question, ignored questions about other products and mixed up quantities. The cause was a pending question that captured every later turn it could not interpret. Nineteen conversation regressions in `tests/test_conversation.py` now cover the fixes:
+A December 10 review replayed two retailer calls in which the agent repeated a pack question, ignored questions about other products and mixed up quantities. The cause was a pending question that captured every later turn it could not interpret. Twenty-three conversation regressions in `tests/test_conversation.py` now cover the fixes:
 
 - **Questions get answers.** Questions about stock, price, pack lists, product descriptions, other oils, other companies, running total, draft contents and the caller’s identity are each answered during an open pack choice. The open question then resumes.
 - **No loops.** Two unclear replies drop the pending question and offer other help.
@@ -34,6 +34,7 @@ A December 10 review replayed two retailer calls in which the agent repeated a p
 - **Basket safety.** “नहीं” in the middle of an order never discards the basket. A “no” after the read-back holds checkout.
 - **Counts.** The same count spoken twice for one pack is not treated as a conflict. Imperatives such as “डाल दो” are not read as the number two.
 - **Confirmation.** Natural Hindi confirmation places an order after a heard read-back. A soft “ok” does not.
+- **Ranges, demand and schemes.** Open-ended “what do you have?” gets a summary by range. Range questions list only that range. Demand questions rank in-stock products by monthly purchase value among shops on the same distributor. Discount, scheme and offer questions are answered honestly, because the workbook holds no scheme data.
 - **Opening and callbacks.** Romanised Hindi price, total, product and callback questions are handled, and so are natural identity replies such as “हाँ जी, मैं ही देखता हूँ”.
 
 The Friends Provisions transcript replays end to end to a ₹9,000 two-line order. A live run of six romanised Hindi questions against the Sarvam conversation model confirmed that it classified an identity question that the rules missed. It added no order lines.
