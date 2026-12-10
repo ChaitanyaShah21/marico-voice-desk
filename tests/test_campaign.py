@@ -126,13 +126,20 @@ class CampaignTests(unittest.TestCase):
             "What margin do I make on Parachute 500 ml?",
             "Is Saffola Gold suitable for a customer with a peanut allergy?",
             "Can you send me the price list on WhatsApp?",
-            "Parachute 500 ml 15 pieces",
         ):
             with self.subTest(statement=statement):
                 call.say(statement)
                 self.assertEqual(call.basket, {})
                 self.assertIsNone(call.call["readback"])
         self.confirmed_count(0)
+
+    def test_named_pack_and_count_answers_the_needs_question(self):
+        # A retailer answering "what are you low on?" with a product and count is placing a draft line.
+        # Nothing is ordered until the read-back is heard and confirmed.
+        call = self.call()
+        call.say("Parachute 500 ml 15 pieces")
+        self.assertEqual(call.basket, {"P001": 15})
+        self.assertIsNone(call.call["order"])
 
     def test_conditional_order_stays_on_hold_until_condition_is_withdrawn(self):
         call = self.call()
@@ -302,6 +309,28 @@ class CampaignTests(unittest.TestCase):
         call.say("I don't want a callback")
         self.assertEqual(call.call["outcome"], "declined")
         self.assertEqual(call.call["tasks"], [])
+
+    def test_ended_rehearsal_can_start_again_without_resetting_cadence(self):
+        call = CallHarness(self.client, "R003", shop=False)
+        ended = self.client.post(call.path + "/hang-up").get_json()
+        self.assertEqual(ended["status"], "hangup")
+        info = {"contact_id": "TEST-0003", "mode": "text", "at": "2026-11-20T15:30"}
+        self.assertEqual(self.client.post("/api/calls", json=info).get_json()["error"], "Recent contact")
+        queue = self.client.get("/api/retailers", query_string={"at": info["at"]}).get_json()
+        retailer = next(entry for entry in queue if entry["id"] == "R003")
+        self.assertFalse(retailer["eligible"])
+        self.assertEqual(retailer["retry_call_id"], ended["id"])
+        retried = self.client.post("/api/calls", json={**info, "retry_of": ended["id"]})
+        self.assertEqual(retried.status_code, 201, retried.get_json())
+        fresh = retried.get_json()
+        self.assertNotEqual(fresh["id"], ended["id"])
+        self.assertEqual(fresh["status"], "ringing")
+        self.assertEqual(fresh["lines"], [])
+        self.assertEqual(self.client.get(call.path).get_json(), ended)
+        self.assertEqual(self.client.post("/api/calls", json={**info, "retry_of": ended["id"]}).status_code, 409)
+        missed = self.client.post("/api/calls/" + fresh["id"] + "/hang-up").get_json()
+        self.assertEqual(missed["status"], "no_answer")
+        self.assertEqual(self.client.post("/api/calls", json={**info, "retry_of": missed["id"]}).status_code, 409)
 
     def test_retry_returns_current_state_with_compact_storage(self):
         call = self.call()

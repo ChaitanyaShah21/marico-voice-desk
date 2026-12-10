@@ -1,0 +1,212 @@
+"""Conversation quality: questions get answers, context survives, and nothing loops or discards an order."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from marico import create_app
+
+from test_campaign import CallHarness
+
+
+class ConversationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        lifetime = TemporaryDirectory()
+        cls.addClassCleanup(lifetime.cleanup)
+        cls.temp = Path(lifetime.name)
+
+    def setUp(self):
+        self.app = create_app(database=self.temp / (self._testMethodName + ".sqlite3"))
+        self.client = self.app.test_client()
+
+    def call(self, rid="R003", at="15:30", **other):
+        return CallHarness(self.client, rid, at, **other)
+
+    def test_questions_during_a_pack_choice_are_answered_not_looped(self):
+        call = self.call()
+        choice = call.say("Saffola Gold available है?")
+        self.assertIn("13", choice)
+        self.assertIn("5 लीटर", choice)
+        who = call.say("आप कौन बोल रहे हो?")
+        self.assertIn("ऑर्डर सहायक", who)
+        self.assertIn("Saffola Gold", who)
+        self.assertNotEqual(call.say("मेरा order क्या है अभी तक?"), choice)
+        call.say("1 लीटर वाला 5 दे दो")
+        self.assertEqual(call.basket, {"P006": 5})
+
+    def test_two_misunderstandings_drop_the_pending_question(self):
+        call = self.call()
+        prompt = call.say("Parachute चाहिए")
+        self.assertIn("कौन सा पैक", prompt)
+        call.say("blah blah")
+        reply = call.say("something random")
+        self.assertNotIn("कौन सा पैक", reply)
+        self.assertIn("प्रतिनिधि", reply)
+        self.assertEqual(call.call["status"], "connected")
+
+    def test_total_and_basket_questions_keep_the_open_offer(self):
+        call = self.call()
+        offer = call.say("Parachute 500 ml के 12 piece भेज दो")
+        self.assertIn("Livon", offer)
+        total = call.say("total कितना हुआ?")
+        self.assertIn("2112", total)
+        self.assertIn("Livon", total)
+        self.assertIn("12", call.say("मेरे order में क्या है?"))
+        call.say("हाँ")
+        self.assertEqual(call.basket, {"P001": 12, "P013": 2})
+
+    def test_product_question_keeps_trial_and_bare_quantity_goes_to_the_offer(self):
+        call = self.call()
+        call.say("Parachute 500 ml के 12 piece भेज दो")
+        info = call.say("Livon क्या है?")
+        self.assertIn("पर्सनल केयर", info)
+        self.assertIn("84", info)
+        self.assertIn("ट्रायल", info)
+        call.say("ठीक है 3 दे दो")
+        self.assertEqual(call.basket, {"P001": 12, "P013": 3})
+
+    def test_natural_hindi_confirmation_places_the_order(self):
+        call = self.call()
+        call.say("Parachute 500 ml के 10 भेज दो")
+        call.say("नहीं रहने दो")
+        self.assertIsNotNone(call.call["readback"])
+        self.assertEqual(call.acknowledge().status_code, 200)
+        self.assertIn("1760", call.say("हाँ order लगा दो"))
+        self.assertEqual(call.call["order"]["order_value_inr"], 1760)
+
+    def test_soft_ok_is_not_an_order_confirmation(self):
+        call = self.call("R064", "10:30", locale="en-IN")
+        call.say("Send 10 Parachute 500 ml")
+        call.say("No thanks")
+        call.acknowledge()
+        call.say("ok")
+        self.assertIsNone(call.call["order"])
+
+    def test_go_ahead_after_heard_readback_places_the_order(self):
+        call = self.call("R064", "10:30", locale="en-IN")
+        call.say("Send 10 Parachute 500 ml")
+        call.say("No thanks")
+        call.acknowledge()
+        call.say("Yes, go ahead")
+        self.assertEqual(call.call["order"]["order_value_inr"], 1760)
+
+    def test_no_mid_order_never_discards_the_basket(self):
+        call = self.call("R064", "10:30", locale="en-IN")
+        self.assertIn("26", call.say("Please send 50 Parachute 500 ml"))
+        call.say("नहीं")
+        self.assertEqual(call.call["status"], "connected")
+        self.assertEqual(call.basket, {})
+        call.say("Send 10 Nihar 200 ml")
+        call.say("No thanks")
+        self.assertIsNotNone(call.call["readback"])
+        hold = call.say("no")
+        self.assertTrue("paused" in hold or "रोक" in hold, hold)
+        self.assertEqual(call.call["status"], "connected")
+        self.assertEqual(call.basket, {"P017": 10})
+
+    def test_yes_to_stock_limit_takes_the_available_units(self):
+        call = self.call("R064", "10:30", locale="en-IN")
+        call.say("Please send 50 Parachute 500 ml")
+        call.say("Yes")
+        self.assertEqual(call.basket, {"P001": 26})
+
+    def test_stock_question_is_not_a_price_question(self):
+        call = self.call("R064", "10:30", locale="en-IN")
+        reply = call.say("How much stock of Nihar 500 ml?")
+        self.assertIn("43", reply)
+        self.assertNotIn("MRP", reply)
+        jasmine = self.call().say("Jasmine का stock कितना है?")
+        self.assertIn("129", jasmine)
+        self.assertNotIn("MRP", jasmine)
+
+    def test_price_question_for_a_family_lists_each_pack(self):
+        call = self.call()
+        reply = call.say("Nihar का rate बताओ")
+        self.assertIn("76", reply)
+        self.assertIn("148", reply)
+
+    def test_browsing_oils_and_other_companies(self):
+        call = self.call("R064", "10:30", locale="en-IN")
+        oils = call.say("Which oils do you have?")
+        self.assertIn("Saffola Gold", oils)
+        self.assertNotIn("Oats", oils)
+        self.assertIn("Marico", call.say("Do you have oils from other companies?"))
+        self.assertIn("oils", call.say("I need some oil"))
+
+    def test_repeated_count_for_one_pack_is_not_a_conflict(self):
+        call = self.call()
+        call.say("Set Wet gel भी 5 डाल दो")
+        self.assertEqual(call.basket, {"P014": 5})
+        call.say("Jasmine 200 ml के 50 piece और Jasmine 200 ml के भी 50 piece")
+        self.assertEqual(call.basket["P004"], 50)
+
+    def test_removing_something_not_in_the_order(self):
+        call = self.call()
+        call.say("Parachute 500 ml 20 कर दो")
+        reply = call.say("Set Wet हटा दो")
+        self.assertIn("नहीं जुड़ा", reply)
+        self.assertEqual(call.basket, {"P001": 20})
+
+    def test_thats_all_closes_an_unfinished_catalogue_question(self):
+        call = self.call()
+        call.say("Parachute 500 ml के 10 भेज दो")
+        call.say("नहीं रहने दो")
+        call.say("Nihar का भी rate बताओ")
+        readback = call.say("ठीक है बस इतना")
+        self.assertIn("1760", readback)
+        self.assertIsNotNone(call.call["readback"])
+
+    def test_opening_accepts_natural_identity_and_answers_who_is_calling(self):
+        call = self.call(shop=False)
+        self.assertIn("ऑर्डर सहायक", call.say("आप कौन बोल रहे हो?"))
+        self.assertEqual(call.call["phase"], "verify")
+        call.say("हाँ जी, मैं ही देखता हूँ")
+        self.assertEqual(call.call["phase"], "permission")
+        call.say("हाँ बोलिए")
+        self.assertEqual(call.call["phase"], "shop")
+
+    def test_silence_keeps_the_open_question(self):
+        call = self.call()
+        call.say("Parachute चाहिए")
+        self.assertIn("आवाज़ नहीं आई", call.say("।"))
+        call.say("500 ml के 10")
+        self.assertEqual(call.basket, {"P001": 10})
+
+    def test_romanised_hindi_questions(self):
+        call = self.call()
+        self.assertIn("176", call.say("Parachute 500 ml ka bhaav kya chal raha hai?"))
+        call.say("12 de do")
+        self.assertIn("2112", call.say("Kitne ka maal ban gaya sab milake?"))
+        self.assertIn("Set Wet", call.say("Woh Set Wet wala kaisa product hai?"))
+        self.assertEqual(call.basket, {"P001": 12})
+        call.say("Haan theek hai, kal baat karte hain")
+        self.assertEqual(call.call["status"], "connected")
+        call.say("kal 11 baje")
+        self.assertEqual(call.call["outcome"], "callback_queued")
+
+    def test_retailer_transcript_with_two_parachute_variants(self):
+        # Replays the reported Friends Provisions call end to end.
+        call = self.call(shop=False)
+        for text in ("Ji haan.", "Bolie.", "।",
+                     "Parachute Advanced और Parachute का stock कम है तो मुझे restock करवाना है।",
+                     "Parachute Advanced Coconut Oil or Parachute Normal Coconut Oil.",
+                     "Parachute Advance Jasmine 200 milliliter, also the regular Parachute coconut oil.",
+                     "50 pieces कर दो उसके और normal Parachute coconut oil के भी 50 pieces कर दो।",
+                     "200 ml के 50 piece."):
+            call.say(text)
+        self.assertEqual(call.basket, {"P004": 50, "P002": 50})
+        answer = call.say("रहने दो नहीं। Also. Advance Coconut Oil जो Jasmine वाला था वो भी तो बोला था मैंने अपना add किया है क्या?")
+        self.assertIn("Jasmine", answer)
+        self.assertNotIn("Livon", answer)
+        self.assertIn("Saffola Gold", call.say("और क्या-क्या items हैं आपके पास available?"))
+        self.assertIn("Marico", call.say("इसके अलावा और क्या-क्या दूसरे companies के oil available हैं distributor के पास?"))
+        self.assertEqual(call.basket, {"P004": 50, "P002": 50})
+        self.assertIn("9000", call.say("बस इतना"))
+        call.acknowledge()
+        call.say("हाँ जी लगा दीजिए")
+        self.assertEqual(call.call["order"]["order_value_inr"], 9000)
+
+
+if __name__ == "__main__":
+    unittest.main()

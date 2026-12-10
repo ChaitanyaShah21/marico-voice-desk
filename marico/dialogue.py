@@ -7,8 +7,14 @@ import re
 from uuid import uuid4
 
 from .catalogue import IST, LANGUAGES, rupees
-from .interpret import ORDER_CONFIRMATIONS, any_phrase, match_products, normalize, parse_number
-from .prompts import pretty_invoice, say, spoken_product, spoken_unit
+from .interpret import (
+    BRAND_FORMS, CORRECTION, OFFER_REFUSAL, OIL_WORDS, OTHER_COMPANIES, Edit, any_phrase, is_order_confirmation,
+    match_products, normalize, parse_number,
+)
+from .prompts import choice_list, join_all, pretty_invoice, say, spoken_category, spoken_pack, spoken_product, spoken_unit
+
+QUESTION_INTENTS = {"identity_question", "total_question", "basket_question", "product_question"}
+ORDER_LINE_PENDING = {"product", "quantity", "stock"}
 
 
 def new_state(retailer, mode):
@@ -29,7 +35,7 @@ def callback_time(text, now):
         "thursday", "friday", "saturday", "sunday", "day after tomorrow", "not at", "before",
     )):
         return None
-    tomorrow = any_phrase(normalized, ("tomorrow", "कल", "நாளை"))
+    tomorrow = any_phrase(normalized, ("tomorrow", "kal", "कल", "நாளை"))
     afternoon = any_phrase(normalized, ("afternoon", "evening", "शाम", "shaam", "மாலை"))
     candidates = list(re.finditer(r"(?<!\S)(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?!\S)", normalized))
     if len(candidates) > 1 or any_phrase(normalized, ("or", "between", "या", "அல்லது")):
@@ -96,7 +102,7 @@ class Dialogue:
         return spoken_product(self.locale, self.catalogue.products[sku])
 
     def close(self, outcome):
-        self.state.update(phase="closed", outcome=outcome, summary=None, offer=None, pending=None)
+        self.state.update(phase="closed", outcome=outcome, summary=None, offer=None, pending=None, paired_order=[])
         if outcome != "order_captured":
             self.basket.clear()
         return outcome
@@ -104,6 +110,17 @@ class Dialogue:
     def greeting(self):
         self.state["phase"] = "verify"
         return self.reply("verify", store=self.retailer.name)
+
+    def retry_opening(self, *, heard):
+        misses = self.state.get("opening_misses", 0) + int(heard)
+        self.state["opening_misses"] = misses
+        if misses >= 3:
+            self.close("hangup")
+            return self.reply("opening_end")
+        alternate = not self.state.get("opening_alternate", False)
+        self.state["opening_alternate"] = alternate
+        phase = self.state["phase"]
+        return self.reply(f"{phase}_{'again' if alternate else 'clarify'}", store=self.retailer.name)
 
     def refresh_draft(self):
         self.state["revision"] += 1
@@ -126,6 +143,8 @@ class Dialogue:
             return self.budget_reply(self.total)
         if self.state.get("checkout_hold"):
             return self.reply("hold_order")
+        if self.state.get("paired_order"):
+            return self.pending_question()
         return None
 
     def readback(self):
@@ -157,7 +176,7 @@ class Dialogue:
                     last = self.purchases[product.sku].last_quantity
                     quantity = min(max(last, product.minimum), self.stock[product.sku])
                     self.state["offer"] = {"kind": "companion", "sku": product.sku, "quantity": quantity}
-                    return self.reply("prior", product=self.label(product.sku), last=last, quantity=quantity)
+                    return self.prior_offer(product.sku, last, quantity)
                 quantity = min(max(2, product.minimum), self.stock[product.sku])
                 self.state["offer"] = {"kind": "trial", "sku": product.sku, "quantity": quantity}
                 return self.reply("trial", quantity=quantity, product=self.label(product.sku), price=rupees(product.price))
@@ -187,23 +206,26 @@ class Dialogue:
         text = normalize(utterance)
         pending = (self.state["pending"] or {}).get("kind") == "callback"
         supplied_time = any_phrase(
-            text, ("after", "at", "tomorrow", "am", "pm", "baje", "बजे", "कल", "மணிக்கு", "நாளை"),
+            text, ("after", "at", "tomorrow", "am", "pm", "baje", "बजे", "kal", "कल", "மணிக்கு", "நாளை"),
         ) or ":" in text
         due = callback_time(utterance, self.started_at) if pending or supplied_time else None
         if due is None:
             self.state["pending"] = {"kind": "callback"}
-            return self.reply("busy")
+            return self.reply("busy_retry" if pending else "busy")
         self.store.followup(self.db, self.call["id"], self.retailer, "callback", "Retailer requested callback", due)
         self.close("callback_queued")
         return self.reply("callback", when=due.strftime("%d %b, %H:%M"))
 
     def handle(self, turn, utterance):
         previous_summary = self.state["summary"]
+        previous_offer = self.state["offer"]
         self.state["locale"] = turn.locale or self.locale
         intent = turn.intent
+        if intent not in {"unknown", "unclear"}:
+            self.state["misunderstandings"] = 0
         if intent != "affirm":
             self.state["summary"] = None
-        if intent not in {"affirm", "decline"}:
+        if intent not in {"affirm", "decline"} | QUESTION_INTENTS:
             self.state["offer"] = None
             if (self.state["pending"] or {}).get("kind") == "human_offer":
                 self.state["pending"] = None
@@ -224,14 +246,23 @@ class Dialogue:
         pending = self.state["pending"] or {}
         if intent == "callback" or (pending.get("kind") == "callback" and intent in {"unknown", "unclear"}):
             return self.request_callback(utterance)
+        if intent == "identity_question":
+            intro = self.reply("who_am_i")
+            if self.state["phase"] == "verify":
+                return intro + " " + self.reply("verify_again", store=self.retailer.name)
+            if self.state["phase"] == "permission":
+                if self.state["needs_language"]:
+                    return intro + " " + self.reply("language_offer", language=self.retailer.language)
+                return intro + " " + self.reply("permission")
+            return intro + " " + self.resume()
         if self.state["phase"] == "verify":
             if intent in {"affirm", "identity"}:
                 self.state["verified"] = True
-                self.state["phase"] = "permission"
+                self.state.update(phase="permission", opening_misses=0, opening_alternate=False)
                 if self.state["needs_language"]:
                     return self.reply("language_offer", language=self.retailer.language)
                 return self.reply("permission")
-            return self.reply("verify_again", store=self.retailer.name)
+            return self.retry_opening(heard=True)
         if self.state["phase"] == "permission":
             if intent == "decline":
                 self.close("declined")
@@ -241,15 +272,19 @@ class Dialogue:
             self.state["needs_language"] = False
             if intent == "language":
                 return self.reply("language") + " " + self.reply("permission")
-            if intent in {"affirm", "recommend", "edit", "discover", "quote", "budget", "shelf_stock",
+            if intent in {"affirm", "permission_granted", "recommend", "edit", "paired_order", "paired_choice", "discover", "quote", "budget", "shelf_stock",
                           "conditional_order", "product_information", "service_question", "margin_question",
                           "message_question", "repeat_line", "discount"}:
                 self.state["phase"] = "shop"
-                if intent == "affirm":
+                if intent in {"affirm", "permission_granted"}:
                     return self.reply("needs")
             else:
-                return self.reply("permission_again")
+                return self.retry_opening(heard=True)
 
+        if intent == "identity":
+            if pending.get("kind") in {"product", "quantity", "stock"}:
+                return self.pending_question()
+            return self.readback() if self.basket else self.reply("needs")
         if intent == "insight":
             self.store.followup(self.db, self.call["id"], self.retailer, "insight", utterance[:240])
             self.close("insight_recorded")
@@ -266,8 +301,21 @@ class Dialogue:
             if pending.get("kind") == "human_offer":
                 self.state["pending"] = None
                 return self.readback() if self.basket else self.reply("needs")
+            unfinished = pending.get("kind") in ORDER_LINE_PENDING or self.state.get("paired_order")
+            if self.state["phase"] == "shop" and (self.basket or unfinished):
+                # A "no" in the middle of an order answers the last question. It never discards the basket.
+                self.state.update(pending=None, paired_order=[], offer=None)
+                if pending.get("kind") in {"quantity", "stock"} and pending.get("sku") not in self.basket:
+                    skipped = self.reply("skip_line", product=self.label(pending["sku"]))
+                    return skipped + " " + self.resume()
+                if previous_summary:
+                    self.state["checkout_hold"] = True
+                    return self.reply("hold_order")
+                return self.readback() if self.basket else self.reply("needs")
             self.close("declined")
             return self.reply("close")
+        if intent == "skip_offer":
+            return self.reply("skip_offer") + " " + (self.readback() if self.basket else self.reply("needs"))
         if intent == "cancel":
             self.close("declined")
             return self.reply("close")
@@ -296,9 +344,24 @@ class Dialogue:
         if intent == "affirm":
             return self.positive_answer(utterance, previous_summary)
         if intent == "summary":
-            if pending.get("kind") in {"product", "quantity", "stock"}:
-                return self.reply("clarify")
+            # "That's all" or "read it back" ends any half-finished line instead of repeating its question.
+            if pending.get("kind") in ORDER_LINE_PENDING or self.state.get("paired_order"):
+                if not self.basket:
+                    return self.pending_question()
+                self.state.update(pending=None, paired_order=[])
             return self.readback()
+        if intent == "basket_question":
+            return self.answer_basket_question(utterance)
+        if intent == "total_question":
+            if not self.basket:
+                return self.reply("empty")
+            if pending.get("kind") in ORDER_LINE_PENDING or self.state.get("paired_order") or self.state["offer"]:
+                return self.reply("running_total", total=rupees(self.total)) + " " + self.resume()
+            return self.readback()
+        if intent == "product_question":
+            return self.describe_product(turn.edits[0] if turn.edits else Edit())
+        if intent == "browse":
+            return self.browse_stock(utterance)
         if intent in {"discount", "product_information", "service_question", "margin_question", "message_question"}:
             reason = {
                 "discount": "Discount or scheme", "product_information": "Product label or specification",
@@ -315,16 +378,56 @@ class Dialogue:
             return self.larger_pack(turn.edits)
         if intent == "needs":
             return self.reply("needs")
+        if intent == "continue":
+            if pending.get("kind") in ORDER_LINE_PENDING:
+                return self.pending_question()
+            if (previous_summary and self.basket and previous_summary["acknowledged"]
+                    and any_phrase(normalize(utterance), ("go ahead",))):
+                return self.approve_order(previous_summary)
+            return self.readback() if self.basket else self.reply("needs_example")
+        if intent == "paired_order":
+            if self.state.get("commercial_hold") or self.state.get("budget_pending"):
+                return self.reply("condition_hold" if self.state.get("commercial_hold") else "budget_ask")
+            self.state["paired_order"] = [asdict(edit) for edit in turn.edits]
+            self.state.update(pending=None, focus=None)
+            for edit in turn.edits:
+                candidates, _ = match_products(self.catalogue, edit.product)
+                if len(candidates) == 1:
+                    return self.edit_order((edit,))
+            return self.choose_paired_pack(introduce=True)
+        if intent == "paired_choice":
+            return self.pending_question() if self.state.get("paired_order") else self.reply("paired_choice")
+        if intent == "paired_quantity":
+            qty = turn.edits[0].quantity
+            if qty is None or qty <= 0:
+                return self.pending_question()
+            for edit in self.state.get("paired_order", []):
+                edit.update(quantity=qty, unit="pack")
+            if pending.get("sku"):
+                return self.edit_order(turn.edits)
+            return self.reply("each_quantity", quantity=qty) + " " + self.choose_paired_pack()
         if intent in {"unknown", "unclear"}:
+            if intent == "unclear" and not normalize(utterance) and self.state["phase"] == "shop":
+                return self.reply("silence")
             self.state["misunderstandings"] += 1
-            if intent == "unknown" or self.state["misunderstandings"] >= 2:
+            if pending.get("kind") in ORDER_LINE_PENDING or self.state.get("paired_order"):
+                if self.state["misunderstandings"] < 2:
+                    return self.pending_question()
+                # Asking the same question a third time does not help. Drop it and offer other help.
+                self.state.update(pending=None, paired_order=[])
+            if self.state["misunderstandings"] >= 2 or (intent == "unknown" and self.state["mode"] != "sarvam"):
                 self.state["pending"] = {"kind": "human_offer"}
                 return self.reply("unknown")
-            return self.reply("clarify")
-        self.state["misunderstandings"] = 0
+            return self.reply("clarify_need" if self.state["mode"] == "sarvam" else "clarify")
         if intent in {"quote", "discover", "recommend"}:
             return self.catalogue_answer(turn)
         if intent == "edit":
+            bare = len(turn.edits) == 1 and not turn.edits[0].product and turn.edits[0].operation == "set"
+            correction = any_phrase(normalize(utterance), CORRECTION + ("actually", "instead", "switch"))
+            if previous_offer and bare and not correction and (turn.edits[0].quantity or turn.edits[0].unit != "pack"):
+                # "Give me 2" right after an offer refers to the offered item, not the last product discussed.
+                self.state["pending"] = {"kind": "quantity", "sku": previous_offer["sku"]}
+                self.state["focus"] = previous_offer["sku"]
             if pending.get("catalogue_intent") and all(
                 edit.quantity is None and edit.unit == "pack" and edit.operation == "set" for edit in turn.edits
             ):
@@ -356,7 +459,8 @@ class Dialogue:
             sku = shortages[0]
             self.state["focus"] = sku
             self.state["pending"] = {"kind": "stock", "sku": sku}
-            return self.reply("too_many", product=self.label(sku), available=self.stock.get(sku, 0))
+            return self.reply("too_many", product=self.label(sku), available=self.stock.get(sku, 0),
+                              unit=spoken_unit(self.locale, self.catalogue.products[sku]))
         self.close("order_captured")
         return self.reply("confirmed", total=order["order_value_inr"])
 
@@ -381,12 +485,17 @@ class Dialogue:
                 return self.reply("quantity", product=self.label(offer["sku"]))
             issue = self.apply_quantity(offer["sku"], offer["quantity"], "pack", "set")
             return issue or self.readback()
+        if pending.get("kind") == "stock" and pending.get("sku"):
+            # The agent offered the distributor's remaining units; a plain yes accepts that number.
+            sku = pending["sku"]
+            self.state["pending"] = {"kind": "quantity", "sku": sku}
+            return self.edit_order((Edit(sku, self.stock[sku]),))
         if self.basket and not pending:
-            if normalize(utterance) in ORDER_CONFIRMATIONS:
+            if is_order_confirmation(normalize(utterance)):
                 return self.approve_order(summary)
             return self.readback()
         if pending:
-            return self.reply("clarify")
+            return self.pending_question()
         return self.reply("needs")
 
     def resolve(self, edit):
@@ -409,9 +518,38 @@ class Dialogue:
                         candidates = one_litre
             return candidates
         sku = pending.get("sku") or focus
+        if pending.get("kind") == "product" and pending.get("choices"):
+            return [self.catalogue.products[sku] for sku in pending["choices"]]
         if not pending.get("sku") and len(self.basket) > 1:
             return [self.catalogue.products[sku] for sku in self.basket]
         return [self.catalogue.products[sku]] if sku else []
+
+    def pending_question(self):
+        pending = self.state["pending"] or {}
+        if pending.get("kind") in {"quantity", "stock"} and pending.get("sku"):
+            product = self.label(pending["sku"])
+            if pending["kind"] == "stock":
+                return self.reply("too_many", product=product, available=self.stock[pending["sku"]],
+                                  unit=spoken_unit(self.locale, self.catalogue.products[pending["sku"]]))
+            return self.reply("quantity_clarify", product=product)
+        if pending.get("choices"):
+            products = [self.catalogue.products[sku] for sku in pending["choices"][:5]]
+            hint = not pending.get("pack_hint", False)
+            pending["pack_hint"] = hint
+            if hint:
+                return self.reply("pack_clarify", options=choice_list(self.locale, products))
+            return self.reply("pack_retry", example=self.label(products[0].sku))
+        if self.state.get("paired_order"):
+            return self.choose_paired_pack()
+        return self.reply("clarify")
+
+    def choose_paired_pack(self, *, introduce=False):
+        # Settle one product family at a time so the retailer hears a short, answerable choice.
+        groups = self.state["paired_order"]
+        products = match_products(self.catalogue, groups[0]["product"])[0]
+        self.state["focus"] = None
+        choice = self.ask_pack(products, Edit())
+        return self.reply("paired_intro", question=choice) if introduce else choice
 
     def ask_pack(self, candidates, edit, *, catalogue_intent=None):
         self.state["pending"] = {
@@ -420,14 +558,108 @@ class Dialogue:
         }
         if not candidates:
             return self.reply("clarify")
-        # More than four nearly identical options are difficult to follow by ear.
-        shortlist = [self.label(product.sku) for product in candidates[:4]]
-        return self.reply("choose", options=". ".join(shortlist))
+        limit = 5 if self.state.get("paired_order") else 4
+        return self.reply("choose", options=choice_list(self.locale, candidates[:limit]))
+
+    def answer_basket_question(self, utterance):
+        if self.state["offer"] and any_phrase(normalize(utterance), OFFER_REFUSAL + ("no", "नहीं", "nahi")):
+            self.state["offer"] = None
+        if not self.basket:
+            return self.reply("empty")
+        products, reference = match_products(self.catalogue, utterance, tuple(self.basket))
+        pending = self.state["pending"] or {}
+        unfinished = pending.get("kind") in ORDER_LINE_PENDING or self.state.get("paired_order") or self.state["offer"]
+        if not reference:
+            if not unfinished:
+                return self.readback()
+            products = [self.catalogue.products[sku] for sku in self.basket]
+        lines = [self.reply("line", product=self.label(product.sku), quantity=self.basket[product.sku],
+                            unit=spoken_unit(self.locale, product)) for product in products if product.sku in self.basket]
+        if not lines:
+            missing = products[0] if len(products) == 1 else None
+            if missing and not unfinished:
+                self.state["offer"] = {"kind": "lookup", "sku": missing.sku, "quantity": None}
+            if not unfinished:
+                return self.reply("draft_missing")
+            return self.reply("draft_missing_short") + " " + self.resume()
+        return self.reply("draft_listing", items=join_all(self.locale, lines)) + " " + self.resume()
+
+    def resume(self):
+        """Hand the conversation back with the one question that is still open."""
+        pending = self.state["pending"] or {}
+        if pending.get("kind") in ORDER_LINE_PENDING or self.state.get("paired_order"):
+            return self.pending_question()
+        offer = self.state["offer"]
+        if offer:
+            product = self.catalogue.products[offer["sku"]]
+            if offer["kind"] == "trial":
+                return self.reply("trial", quantity=offer["quantity"], product=self.label(product.sku),
+                                  price=rupees(product.price))
+            if offer["kind"] in {"companion", "replenishment"} and product.sku in self.purchases:
+                return self.prior_offer(product.sku, self.purchases[product.sku].last_quantity, offer["quantity"])
+            return self.reply("add_question", product=self.label(product.sku))
+        if self.basket:
+            return self.reply("anything_else")
+        return self.reply("needs")
+
+    def prior_offer(self, sku, last, quantity):
+        key = "prior_limited" if quantity < last else "prior"
+        return self.reply(key, product=self.label(sku), last=last, quantity=quantity,
+                          unit=spoken_unit(self.locale, self.catalogue.products[sku]))
+
+    def describe_product(self, edit):
+        products = match_products(self.catalogue, edit.product)[0] if edit.product else []
+        if not products and self.state["focus"]:
+            products = [self.catalogue.products[self.state["focus"]]]
+        if not products:
+            return self.reply("no_recommendation")
+        names = list(dict.fromkeys(product.name for product in products))
+        if len(names) > 1:
+            products = [product for product in products if product.name == names[0]]
+        details = ", ".join(
+            self.reply("pack_price", pack=spoken_pack(self.locale, product), price=rupees(product.price))
+            + ("" if self.stock.get(product.sku, 0) >= product.minimum else " " + self.reply("not_in_stock"))
+            for product in products[:3]
+        )
+        info = self.reply("product_info", name=names[0], category=spoken_category(self.locale, products[0]),
+                          details=details)
+        offer = self.state["offer"]
+        if offer and offer["sku"] in {product.sku for product in products}:
+            return info + " " + self.resume()
+        stocked = [product for product in products if self.stock.get(product.sku, 0) >= product.minimum]
+        if len(stocked) == 1:
+            self.state["offer"] = {"kind": "lookup", "sku": stocked[0].sku, "quantity": None}
+            self.state["focus"] = stocked[0].sku
+            return info + " " + self.reply("add_question", product=self.label(stocked[0].sku))
+        if stocked:
+            self.state["offer"] = None
+            self.state["pending"] = {"kind": "product", "choices": [p.sku for p in stocked], "previous": asdict(Edit()),
+                                     "catalogue_intent": None}
+            return info + " " + self.reply("add_any")
+        return info + " " + self.resume()
+
+    def browse_stock(self, utterance):
+        text = normalize(utterance)
+        if any_phrase(text, OTHER_COMPANIES):
+            return self.reply("stock_coverage")
+        oils = any_phrase(text, OIL_WORDS)
+        brands = {brand for form, brand in BRAND_FORMS.items() if any_phrase(text, (form,))}
+        stocked = [product for product in self.catalogue.products.values()
+                   if self.stock.get(product.sku, 0) >= product.minimum
+                   and (not oils or product.category.casefold().endswith("oil"))
+                   and (not brands or product.brand in brands)]
+        in_draft = {self.catalogue.products[sku].name for sku in self.basket}
+        options = list(dict.fromkeys(product.name for product in stocked if product.name not in in_draft))
+        if not options:
+            return self.reply("browse_empty" if not stocked else "browse_no_more")
+        return self.reply("browse_oils" if oils else "browse_items", items=", ".join(options[:5]))
 
     def catalogue_answer(self, turn):
         if turn.edits:
             edit = turn.edits[0]
             candidates = self.resolve(edit)
+            if len(candidates) > 1 and turn.intent in {"quote", "discover"}:
+                return self.answer_for_packs(candidates[:5], turn.intent)
             if len(candidates) != 1:
                 return self.ask_pack(candidates, edit, catalogue_intent=turn.intent)
             if (self.state["pending"] or {}).get("catalogue_intent"):
@@ -437,6 +669,8 @@ class Dialogue:
             candidates = self.catalogue.reorder_candidates(self.retailer, self.stock, self.started_at.date(), self.purchases)
             product = self.catalogue.products[candidates[0].sku] if candidates else None
         else:
+            if turn.intent == "discover":
+                return self.browse_stock("")
             sku = self.state["focus"]
             product = self.catalogue.products[sku] if sku else None
         if not product:
@@ -444,6 +678,8 @@ class Dialogue:
         self.state["focus"] = product.sku
         available = self.stock[product.sku]
         if turn.intent == "quote":
+            if available >= product.minimum:
+                self.state["offer"] = {"kind": "lookup", "sku": product.sku, "quantity": None}
             return self.reply("price", product=self.label(product.sku), price=rupees(product.price),
                               mrp=rupees(product.mrp), available=available)
         if available < product.minimum:
@@ -452,9 +688,30 @@ class Dialogue:
             purchase = self.purchases[product.sku]
             quantity = min(max(purchase.last_quantity, product.minimum), available)
             self.state["offer"] = {"kind": "replenishment", "sku": product.sku, "quantity": quantity}
-            return self.reply("prior", product=self.label(product.sku), last=purchase.last_quantity, quantity=quantity)
+            return self.prior_offer(product.sku, purchase.last_quantity, quantity)
+        self.state["pending"] = {"kind": "quantity", "sku": product.sku}
         return self.reply("catalogue", product=self.label(product.sku), unit=spoken_unit(self.locale, product),
                           available=available)
+
+    def answer_for_packs(self, candidates, intent):
+        """Answer a price or availability question for every matching pack, then ask which one."""
+        if intent == "quote":
+            items = join_all(self.locale, (self.reply("price_item", product=self.label(p.sku), price=rupees(p.price))
+                                           for p in candidates))
+            reply = self.reply("price_options", items=items)
+        else:
+            items = join_all(self.locale, (
+                self.reply("availability_item", product=self.label(p.sku), available=self.stock[p.sku],
+                           unit=spoken_unit(self.locale, p))
+                if self.stock[p.sku] >= p.minimum else self.reply("availability_out", product=self.label(p.sku))
+                for p in candidates
+            ))
+            reply = self.reply("availability_options", items=items)
+        stocked = [p.sku for p in candidates if self.stock[p.sku] >= p.minimum] or [p.sku for p in candidates]
+        # Keep the question's purpose, so naming one pack answers it for that pack.
+        self.state["pending"] = {"kind": "product", "choices": stocked, "previous": asdict(Edit()),
+                                 "catalogue_intent": intent}
+        return reply
 
     def larger_pack(self, edits):
         sku = self.state["focus"]
@@ -501,7 +758,7 @@ class Dialogue:
         self.state["pending"] = None
         return reply + " " + (self.readback() if self.basket else self.reply("needs"))
 
-    def apply_quantity(self, sku, quantity, unit, operation):
+    def apply_quantity(self, sku, quantity, unit, operation, *, alternatives=()):
         product = self.catalogue.products[sku]
         self.state["focus"] = sku
         self.state["pending"] = {"kind": "quantity", "sku": sku}
@@ -520,7 +777,15 @@ class Dialogue:
             if quantity is None or quantity <= 0 or quantity % pack_litres:
                 return self.reply("quantity", product=self.label(sku))
             quantity //= pack_litres
+        if unit == "unclear" and len(alternatives) == 1 and operation == "set":
+            # "50 piece ... also 50 piece" for one pack repeats the same count rather than conflicting.
+            quantity, unit = alternatives[0], "pack"
         if quantity is None or quantity <= 0:
+            if unit == "unclear":
+                if 2 <= len(alternatives) <= 3:
+                    counts = ", ".join(map(str, alternatives))
+                    return self.reply("quantity_conflict", product=self.label(sku), counts=counts)
+                return self.reply("quantity_clarify", product=self.label(sku))
             return self.reply("quantity", product=self.label(sku))
         if operation == "add":
             quantity += self.basket.get(sku, 0)
@@ -531,7 +796,7 @@ class Dialogue:
             return self.unavailable(sku)
         if quantity > available:
             self.state["pending"] = {"kind": "stock", "sku": sku}
-            return self.reply("too_many", available=available, product=self.label(sku))
+            return self.reply("too_many", available=available, product=self.label(sku), unit=spoken_unit(self.locale, product))
         budget = self.state.get("budget_paise")
         if budget is not None:
             current = self.total
@@ -551,29 +816,76 @@ class Dialogue:
             return self.reply("budget_ask")
         self.state["offer"] = None
         previous = {**self.state, "basket": self.basket.copy()} if len(edits) > 1 else None
+        resolved = set()
         for edit in edits:
             issue = self.apply_edit(edit)
             if issue:
                 if previous is not None:
-                    self.state.update(previous, checkout_hold=bool(previous["basket"]), pending=None, focus=None)
+                    self.state.update(previous, checkout_hold=bool(previous["basket"]))
+                    if not previous.get("paired_order"):
+                        self.state.update(pending=None, focus=None)
                     self.basket = self.state["basket"]
                     return self.reply("split_order")
                 return issue
+            if edit.operation != "remove":
+                resolved.add(self.state["focus"])
+        paired = self.state.get("paired_order", [])
+        if paired:
+            remaining = [group for group in paired if not resolved.intersection(
+                product.sku for product in match_products(self.catalogue, group["product"])[0]
+            )]
+            self.state["paired_order"] = remaining
+            if remaining:
+                sku = self.state["focus"]
+                reply = self.choose_paired_pack()
+                if sku in resolved:
+                    reply = self.reply("line_added", product=self.label(sku), quantity=self.basket[sku]) + " " + reply
+                return reply
         self.state["checkout_hold"] = False
         return self.next_after_edit()
 
     def apply_edit(self, edit):
         candidates = self.resolve(edit)
-        if edit.unit == "box":
-            self.state["pending"] = {"kind": "quantity", "sku": candidates[0].sku if len(candidates) == 1 else None}
-            self.state["focus"] = self.state["pending"]["sku"]
-            return self.reply("box")
+        pending = self.state["pending"] or {}
+        if edit.operation == "remove" and edit.product:
+            # Removing can only refer to something already in the order.
+            candidates = [product for product in candidates if product.sku in self.basket]
+            if not candidates:
+                self.state["pending"] = None
+                return self.reply("draft_missing_short") + " " + self.resume()
         if len(candidates) != 1:
+            if not edit.product and self.state.get("paired_order"):
+                if pending.get("kind") == "product" and edit.quantity and edit.unit == "pack" and edit.operation == "set":
+                    pending["previous"] = asdict(edit)
+                return self.pending_question()
+            if edit.unit == "box" and not candidates:
+                return self.reply("box")
+            if (not edit.product and edit.quantity and len(candidates) > 1
+                    and {product.sku for product in candidates} <= set(self.basket)):
+                self.ask_pack(candidates, edit)
+                return self.reply("which_line", quantity=edit.quantity,
+                                  options=choice_list(self.locale, candidates))
             return self.ask_pack(candidates, edit)
         product = candidates[0]
         quantity, unit, operation = edit.quantity, edit.unit, edit.operation
-        pending = self.state["pending"] or {}
-        if product.sku in pending.get("choices", ()) and quantity is None and unit == "pack":
-            old = pending["previous"]
-            quantity, unit, operation = old["quantity"], old["unit"], old["operation"]
-        return self.apply_quantity(product.sku, quantity, unit, operation)
+        in_pair = any(match_products(self.catalogue, group["product"], (product.sku,))[0]
+                      for group in self.state.get("paired_order", []))
+        previous = pending.get("previous") or {}
+        if quantity is None and unit == "pack" and (
+            product.sku in pending.get("choices", ()) or (in_pair and previous.get("quantity"))
+        ):
+            quantity, unit, operation = previous["quantity"], previous["unit"], previous["operation"]
+        if edit.product and quantity is None and unit == "pack" and operation == "set":
+            for group in self.state.get("paired_order", []):
+                if match_products(self.catalogue, group["product"], (product.sku,))[0]:
+                    quantity, unit = group["quantity"], group["unit"]
+                    break
+        issue = self.apply_quantity(product.sku, quantity, unit, operation, alternatives=edit.alternatives)
+        waiting = self.state["pending"] or {}
+        if waiting.get("sku") == product.sku and waiting.get("kind") in {"quantity", "stock"}:
+            if edit.product:
+                named, _ = match_products(self.catalogue, edit.product)
+                waiting["retailer_named_pack"] = len(named) == 1 and named[0].sku == product.sku
+            elif pending.get("sku") == product.sku and pending.get("retailer_named_pack"):
+                waiting["retailer_named_pack"] = True
+        return issue

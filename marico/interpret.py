@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from decimal import Decimal
+from functools import lru_cache
 import re
 import unicodedata
 
@@ -9,6 +10,7 @@ import unicodedata
 LOCALES = ("en-IN", "hi-IN", "ta-IN")
 
 
+@lru_cache(maxsize=8192)
 def normalize(text):
     text = re.sub(r"\b([ap])\s*\.\s*m\s*\.?", r" \1m ", text, flags=re.I)
     characters = []
@@ -35,15 +37,15 @@ def any_phrase(text, phrases):
 AFFIRM = {
     "yes", "yep", "yeah", "sure", "correct", "that's correct", "that is correct",
     "yes please", "yes that is correct", "yes that s correct", "yes correct",
-    "go ahead", "please go ahead", "yes go ahead", "confirm", "yes confirm", "confirm it",
+    "confirm", "yes confirm", "confirm it",
     "confirmed", "please confirm", "please confirm the order", "confirm the order",
     "place the order", "yes place the order", "yes please place it", "place it",
     "yes go ahead and place the order",
-    "haan", "han", "ha", "haan ji", "han ji", "ji haan", "ha ji", "ji boliye",
-    "haan boliye", "haan confirm kar dijiye", "haan confirm kijiye", "haan confirm kar do",
+    "haan", "han", "ha", "haan ji", "han ji", "ji haan", "ha ji",
+    "haan confirm kar dijiye", "haan confirm kijiye", "haan confirm kar do",
     "haan order laga dijiye", "haan order place kar dijiye", "order kar dijiye",
     "confirm kar dijiye", "confirm kar do", "ji confirm kar dijiye", "bilkul confirm kijiye",
-    "हाँ", "हां", "हाँ जी", "हां जी", "जी हाँ", "जी हां", "हाँ बताइए", "हां बताइए",
+    "हाँ", "हां", "हाँ जी", "हां जी", "जी हाँ", "जी हां",
     "हा", "हाँ बिल्कुल", "हां बिल्कुल", "हा बिल्कुल",
     "हाँ कन्फर्म कर दीजिए", "हां कन्फर्म कर दीजिए", "हाँ confirm कर दीजिए",
     "हां confirm कर दीजिए", "हां कर दीजिए", "हाँ कर दीजिए", "हाँ कन्फर्म कीजिए",
@@ -54,15 +56,66 @@ AFFIRM = {
 AFFIRM = {normalize(text) for text in AFFIRM}
 ORDER_CONFIRMATIONS = AFFIRM - {
     "correct", "that s correct", "that is correct", "confirmed", "confirm",
-    "ji boliye", "haan boliye", "हाँ बताइए", "हां बताइए", "சரி", "sari",
+    "சரி", "sari",
 }
+# A natural "yes, go ahead and place it" uses a small vocabulary. Every word must come from it, so a
+# negation, condition, product or quantity keeps the turn out of the confirmation path.
+AFFIRM_VERBS = re.compile(
+    r"(?<!\S)(?:laga do|laga dijiye|kar do|kar dijiye|de do|de dijiye|लगा दो|लगा दीजिए|लगा दीजिये|"
+    r"कर दो|कर दीजिए|कर दीजिये|दे दो|दे दीजिए|दे दीजिये)(?!\S)"
+)
+AFFIRM_WORDS = set(normalize("""
+    yes yeah yep sure please confirm place the order it go ahead now okay ok done fine alright
+    haan han ha ji bilkul theek thik hai sahi laga lagao lagaiye order karo
+    हाँ हां हा जी बिल्कुल बिलकुल ठीक है सही कन्फर्म confirm ऑर्डर लगाइए लगाओ अभी करो VERB
+    ஆம் ஆமாம் சரி
+""").split()) | {"verb"}
+STRONG_AFFIRM = set(normalize("""
+    yes yeah yep sure confirm place ahead haan han ha bilkul laga lagao lagaiye
+    हाँ हां हा बिल्कुल बिलकुल कन्फर्म लगाइए लगाओ ஆம் ஆமாம் verb
+""").split())
+SOFT_ONLY = set(normalize("ok okay fine alright theek thik hai ठीक है sahi सही done").split())
+
+
+def affirmation_words(text):
+    words = AFFIRM_VERBS.sub(" verb ", text).split()
+    return words if words and set(words) <= AFFIRM_WORDS else None
+
+
+def is_affirmation(text):
+    """A short reply made only of agreement words, such as 'हाँ order लगा दो' or 'ok, go ahead'."""
+    words = affirmation_words(text)
+    return bool(words) and bool(set(words) & (STRONG_AFFIRM | SOFT_ONLY))
+
+
+def is_order_confirmation(text):
+    """Placing an order needs a clear yes or an explicit instruction, not a soft 'ok' or 'correct'."""
+    if text in ORDER_CONFIRMATIONS:
+        return True
+    words = affirmation_words(text)
+    return bool(words) and bool(set(words) & STRONG_AFFIRM)
 IDENTITY_ONLY = {
     "speaking", "yes speaking", "yes i handle orders", "i handle orders", "yes i do",
     "ji bol raha hoon", "haan bol raha hoon", "हाँ मैं ऑर्डर संभालता हूँ", "हां मैं ऑर्डर संभालता हूं",
+    "हाँ मैं ही देखता हूँ", "हां मैं ही देखता हूं", "हाँ मैं ही देखती हूँ", "हां मैं ही देखती हूं",
     "ஆமாம் ஆர்டர் செய்வது நான்தான்", "ஆமாம் ஆர்டா செய்வது நான்தான்", "ஆமாம் ஆர்டா செய்வது நந்தான்",
 }
+IDENTITY_STATEMENTS = (
+    "i handle orders", "i handle the orders", "i manage orders", "i look after orders", "i look after the orders", "i take care of orders",
+    "order sambhalta", "order sambhalti", "orders sambhalta", "orders sambhalti",
+    "order handle karta", "order handle karti", "ऑर्डर मैं देखता", "ऑर्डर मैं देखती",
+    "order संभालता", "order संभालती", "ऑर्डर संभालता", "ऑर्डर संभालती",
+    "ஆர்டர் செய்வது நான்தான்",
+)
+ORDER_HANDLER = re.compile(r"\b(?:orders?|ऑर्डर|ऑर्डर्स) (?:देखता|देखती|dekhta|dekhti)(?= |$)")
+SELF_HANDLER = re.compile(
+    r"(?:(?:हाँ|हां|हा|जी|haan|han|ha|ji) )*(?:मैं|main|mai) (?:ही |hi )?"
+    r"(?:देखता|देखती|संभालता|संभालती|dekhta|dekhti|sambhalta|sambhalti|karta|karti|करता|करती)(?: (?:हूँ|हूं|hoon|hun|hu))?"
+)
+OPENING_HESITATION = ("no", "not", "don't", "नहीं", "नही", "nahi", "nahin", "मत", "mat", "maybe", "शायद", "shayad", "இல்லை")
+HINDI_INVITATION = re.compile(r"(?:(?:हाँ|हां|हा|जी|haan|han|ha|ji|आप|aap) )*(?:बोलिए|बोलिये|बोलो|बताइए|बताइये|boliye|bolie|bolo|bataiye)")
 PERMISSION_ONLY = {
-    "yes now is fine", "go ahead please", "now is fine", "हाँ अभी बात कर सकते हैं",
+    "go ahead", "please go ahead", "yes go ahead", "go ahead please", "go on", "please go on", "yes now is fine", "now is fine", "हाँ अभी बात कर सकते हैं",
     "हां अभी बात कर सकते हैं", "हा अभी बात कर सकते हैं", "ஆமாம் இப்போது பேசலாம்",
 }
 ACKNOWLEDGEMENT = {"okay", "ok", "alright", "theek hai", "thik hai", "ठीक है", "சரி"}
@@ -89,6 +142,7 @@ CALLBACK = (
     "call back", "call me back", "callback", "call me later", "call later", "call me after", "call after",
     "call me at", "call tomorrow", "call me tomorrow", "busy", "baad mein call", "baad me call", "phone karna",
     "बाद में कॉल", "फिर फोन", "बाद में फोन", "व्यस्त", "बाद में", "பிறகு அழை",
+    "kal baat", "कल बात", "baad mein baat", "baad me baat", "talk later", "talk tomorrow", "speak tomorrow",
 )
 CALLBACK_REFUSAL = (
     "no callback", "don't want a callback", "do not want a callback", "don't call me back", "do not call me back",
@@ -104,15 +158,51 @@ HUMAN = (
 )
 BOXES = ("box", "boxes", "carton", "cartons", "case", "cases", "peti", "dabba", "डब्बा", "पेटी", "பெட்டி")
 PRICE = (
-    "price", "cost", "rate", "mrp", "kitne ka", "kitna hai", "भाव", "दाम", "रेट", "कीमत", "वிலை",
-    "how much", "rupees",
+    "price", "cost", "rate", "mrp", "kitne ka", "kitna hai", "भाव", "दाम", "रेट", "कीमत", "விலை",
+    "how much", "rupees", "bhaav", "bhav", "daam", "kimat", "keemat",
 )
-PACK_OPTIONS = ("pack sizes", "available sizes", "sizes", "which packs", "kaun se pack", "कौन से पैक", "அளவுகள்")
-STOCK_QUESTION = ("available", "availability", "in stock", "do you have", "stock available", "मिलेगा", "उपलब्ध", "உள்ளதா")
+PACK_OPTIONS = ("pack sizes", "available sizes", "sizes", "which packs", "which pack sizes", "what packs", "kaun se pack",
+                "konse pack", "कौन से पैक", "कौन कौन से पैक", "कौन से pack", "कौन कौन से pack", "कौन से साइज़",
+                "कितने पैक में", "kaun kaun se pack", "அளவுகள்")
+STOCK_QUESTION = ("available", "availability", "in stock", "do you have", "stock available", "मिलेगा", "उपलब्ध", "உள்ளதா",
+                  "how much stock", "how many in stock", "stock kitna", "kitna stock", "stock कितना", "कितना स्टॉक",
+                  "स्टॉक कितना", "stock कितने", "कितने हैं", "है क्या", "hai kya", "milega", "मिल जाएगा", "இருப்பு உள்ளதா")
+STOCK_WORDS = ("stock", "स्टॉक", "available", "उपलब्ध", "இருப்பு")
+STRONG_PRICE = ("price", "cost", "rate", "mrp", "भाव", "दाम", "रेट", "कीमत", "விலை", "bhaav", "bhav", "daam",
+                "kimat", "keemat")
+CATALOGUE_BROWSE = ("what else", "what products", "which products", "what items", "which items", "what other",
+                    "which other", "other oils", "which oils", "what oils", "what all", "what do you have",
+                    "what have you got", "what can i order", "product list", "क्या क्या", "और कौन से", "और कौन सा",
+                    "कौन कौन से", "कौन से तेल", "कौन सा तेल", "kaun kaun se", "kya kya", "इसके अलावा", "दूसरे",
+                    "क्या मिलता", "which brands", "what brands", "कौन सी कंपनी", "कौन से brand", "வேறு")
+PACK_WORDS = ("pack", "packs", "size", "sizes", "पैक", "साइज़", "साइज", "பேக்", "அளவு")
+OIL_WORDS = ("oil", "oils", "तेल", "எண்ணெய்")
+OTHER_COMPANIES = ("other companies", "other manufacturers", "non marico", "दूसरी कंपनियों", "दूसरी कंपनी",
+                   "दूसरे कंपनियों", "दूसरे companies", "दूसरी companies", "பிற நிறுவனங்கள்")
+BASKET_QUESTION = ("in my basket", "in my draft", "already in the order", "did you add", "have you added",
+                   "is already added", "add किया है", "एड किया है", "जोड़ा है", "डाला है", "रखा है", "சேர்த்தீர்களா",
+                   "what s in my order", "what is in my order", "what have i ordered", "what did i order",
+                   "my order so far", "मेरा order क्या", "मेरा ऑर्डर क्या", "मेरे order में क्या", "मेरे ऑर्डर में क्या",
+                   "order में क्या", "ऑर्डर में क्या", "क्या क्या लिखा", "क्या लिखा है", "क्या क्या लिया")
+TOTAL_QUESTION = ("total", "टोटल", "कुल", "bill kitna", "बिल कितना", "kitna hua", "कितना हुआ", "कितने का हुआ",
+                  "कितने का बना", "कितना बना", "how much is my order", "how much does it come", "how much will it be",
+                  "order value", "sab milake", "sab mila ke", "सब मिलाके", "सब मिला के", "kitne ka ban", "kitne ka bana",
+                  "total kitna", "மொத்தம்")
+WHO_QUESTION = ("who is this", "who are you", "who am i speaking", "who is speaking", "who s calling", "who is calling",
+                "where are you calling from", "आप कौन", "कौन बोल रहा", "कौन बोल रहे", "kaun bol", "aap kaun",
+                "कहाँ से बोल", "kahan se bol", "நீங்கள் யார்", "யார் பேசுவது")
+PRODUCT_ABOUT = ("what is", "what s", "tell me about", "what kind of", "क्या है", "क्या होता है", "क्या होती है",
+                 "के बारे में", "ke baare mein", "ke bare me", "baare mein", "kya hai", "kya hota", "kya hoti",
+                 "samjhao", "समझाओ", "समझाइए", "kaisa", "kaisi", "कैसा", "कैसी", "என்ன பொருள்")
+BESTSELLER = ("best seller", "bestseller", "best selling", "most popular", "sells the most", "what sells",
+              "सबसे ज़्यादा क्या बिकता", "सबसे ज्यादा क्या बिकता", "सबसे ज़्यादा बिकने", "सबसे ज्यादा बिकने",
+              "क्या चलता है", "अच्छा चलता", "zyada bikta", "sabse zyada")
+OFFER_REFUSAL = ("रहने दो", "रहने दीजिए", "छोड़ दीजिए", "skip the trial", "leave it", "no thanks")
 REORDER = (
     "running low", "low stock", "short on", "what do you suggest", "suggest", "recommend", "what should i order",
     "stock kam", "kam hai", "खत्म", "कम है", "क्या लेना", "kurai", "குறைவு",
 )
+RECOMMEND = ("suggest", "recommend", "what should i order", "क्या लेना") + BESTSELLER
 VAGUE = (
     "a few", "few more", "some more", "couple more", "usual amount", "the usual", "same as last time",
     "thoda aur", "thode aur", "थोड़ा और", "थोड़े और", "kuch aur", "more than last time", "சில",
@@ -136,7 +226,11 @@ PAST_DELIVERY = ("last order", "previous order", "arrived", "delivered", "delive
 MISSING_DELIVERY = ("were missing", "was missing", "missing from", "never arrived", "didn't receive", "did not receive")
 ORDER_ACTIONS = (
     "send", "give me", "i want", "i need", "i d like", "order me", "please order", "can i get",
+    "i ll take", "i will take", "put me down for", "can i have",
     "de do", "de dijiye", "bhej", "bhejo", "laga do", "chahiye", "भेज", "भेजिए", "दीजिए", "चाहिए",
+    "कर दो", "कर दीजिए", "restock", "replenish", "डाल दो", "डाल दीजिए", "daal do", "dal do", "लिख दो", "लिख लो",
+    "likh do", "likh lo", "रख दो", "रख लो", "rakh do", "जोड़ दो", "जोड़ दीजिए", "jod do", "मंगवाना", "मँगवाना",
+    "put down", "add",
     "கொடுங்கள்", "குடுங்கள்", "வேண்டும்", "அனுப்புங்கள்",
 )
 CONDITIONS = ("if", "only when", "only with", "only on", "provided that", "as long as", "subject to",
@@ -198,7 +292,7 @@ NUMERALS = {normalize(word): value for word, value in NUMERALS.items()}
 WORD_NUMBER = "|".join(re.escape(word) for word in sorted(NUMERALS, key=len, reverse=True))
 VOLUME_WORD = r"lit(?:er|re)s?|ltr?s?|l|लीटर|लिटर|லிட்டர்"
 MILLILITRE_WORD = (
-    r"ml|millilit(?:er|re)s?|एमएल|एम एल|मिलीलीटर|मिलिलीटर|मिली लीटर|मिली लिटर|"
+    r"ml|millilit(?:er|re)s?|millimet(?:er|re)s?|एमएल|एम एल|मिलीलीटर|मिलिलीटर|मिली लीटर|मिली लिटर|"
     r"மில்லிலிட்டர்|மில்லிலிட்ட|மில்லி லிட்டர்|மிலி"
 )
 SIZE_RE = re.compile(rf"(?<!\S)(\d+(?:\.\d+)?)\s+({MILLILITRE_WORD}|kg|g|gm|grams?|{VOLUME_WORD}|ग्राम)(?!\S)")
@@ -229,15 +323,28 @@ BRAND_FORMS = {
     "parachute": "Parachute", "saffola": "Saffola", "livon": "Livon",
     "set wet": "Set Wet", "nihar": "Nihar",
 }
+ADVANSED_TERMS = ("advansed", "advanced", "advance", "एडवांस", "एडवांस्ड", "अडवांस")
 VARIANTS = (
     ("peanut butter", ("peanut butter",)), ("masala oats", ("masala oats",)),
     ("jasmine", ("jasmine",)), ("aloe vera", ("aloe vera", "aloe")),
+    ("advansed", ADVANSED_TERMS),
     ("hair cream", ("hair cream",)), ("hair gel", ("hair gel", "gel")),
     ("deodorant", ("deodorant", "deo")), ("honey", ("honey",)),
     ("gold", ("gold",)), ("active", ("active",)),
     ("saffola oats", ("saffola oats", "plain oats", "regular oats")),
     ("oats", ("oats",)), ("serum", ("serum",)),
     ("coconut oil", ("coconut oil", "coconut", "नारियल तेल", "தேங்காய் எண்ணெய்")),
+)
+REGULAR_PARACHUTE = ("normal", "regular", "plain", "सादा", "नॉर्मल", "रेगुलर")
+EACH_UNIT = r"pieces?|bottles?|packs?|packets?|units?|पीस|पीसेज़|बोतल|बोतलें|पैक|பேக்"
+REPEATED_EACH = re.compile(rf"(?<!\S)(\d{{1,7}})-\1 (?:{EACH_UNIT})(?!\S)")
+QUANTITY_EACH = re.compile(rf"(?<!\S)({WORD_NUMBER}|\d{{1,7}})(?: (?:{EACH_UNIT}))? each(?!\S)")
+
+
+# "दो" / "do" is both "two" and the imperative "give/do" in compounds such as "डाल दो".
+VERB_DO = re.compile(
+    r"(?<!\S)(?:de|kar|laga|bhej|daal|dal|likh|rakh|jod|chhod|rehne|रहने|कर|दे|लगा|भेज|छोड़|डाल|लिख|रख|जोड़|बता)"
+    r" (?:do|दो)(?!\S)"
 )
 
 
@@ -247,6 +354,7 @@ class Edit:
     quantity: int | None = None
     unit: str = "pack"
     operation: str = "set"
+    alternatives: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -284,6 +392,8 @@ def match_products(catalogue, utterance, restrict=()):
         return [product for product in items if product.sku in explicit_skus], True
     brands = [brand for form, brand in BRAND_FORMS.items() if contains(text, form)]
     variant = next((word for word, terms in VARIANTS if any_phrase(text, terms)), None)
+    if variant is None and brands == ["Parachute"] and any_phrase(text, REGULAR_PARACHUTE):
+        variant = "coconut oil"
     all_sizes = [canonical_size(match) for match in SIZE_RE.finditer(text)]
     pack_sizes = {product.pack for product in catalogue.products.values()}
     sizes = set(size for size in all_sizes if size in pack_sizes)
@@ -321,46 +431,50 @@ def quantities(utterance, known_sizes):
     text = alias_text(utterance)
     text = re.sub(r"(?<!\S)(?:that|this) one(?!\S)", "it", text)
     if any_phrase(text, BOXES):
-        return None, "box"
+        return None, "box", ()
     if any_phrase(text, VAGUE):
-        return None, "unclear"
+        return None, "unclear", ()
     if any_phrase(text, ("and a half", "point five", "साढ़े", "डेढ़", "புள்ளி")):
-        return None, "unclear"
+        return None, "unclear", ()
     change = re.search(rf"(?<!\S)from ({WORD_NUMBER}|\d+) to ({WORD_NUMBER}|\d+)(?!\S)", text)
     if change and any_phrase(text, ("change", "correct", "replace", "make", "update")):
         text = text[:change.start()] + change[2] + text[change.end():]
     if re.search(r"(?<!\S)\d+(?:\.\d+)?\s*(?:to|or|ya|या|முதல்|-)\s*\d+(?!\S)", text):
-        return None, "unclear"
+        return None, "unclear", ()
     if re.search(r"(?<!\S)[-−–—]\s*\d", utterance) or any_phrase(text, ("minus", "negative")):
-        return None, "unclear"
+        return None, "unclear", ()
     volume = []
     for match in SIZE_RE.finditer(text):
         size = canonical_size(match)
         if size.endswith(" litre") and size not in known_sizes:
             value = parse_number(match.group(1))
             if value is None:
-                return None, "unclear"
+                return None, "unclear", ()
             volume.append(value)
     if volume:
-        return (volume[0], "litre") if len(volume) == 1 else (None, "unclear")
+        return (volume[0], "litre", ()) if len(volume) == 1 else (None, "unclear", ())
     spoken_volume = re.search(rf"(?<!\S)({WORD_NUMBER})\s+(?:{VOLUME_WORD})(?!\S)", text)
     if spoken_volume:
-        return parse_number(spoken_volume.group(1)), "litre"
+        return parse_number(spoken_volume.group(1)), "litre", ()
     text = SIZE_RE.sub(" ", SKU_RE.sub(" ", text))
     text = re.sub(r"(?<!\S)do (?=i |you |we |they )", "", text)
-    text = re.sub(r"(?<!\S)(?:de do|kar do|laga do|bhej do)(?!\S)", " ", text)
+    text = VERB_DO.sub(" ", text)
     matches = [parse_number(match.group()) for match in NUMBER_RE.finditer(text)]
-    if len(matches) == 1 and matches[0] is not None:
-        return matches[0], "pack"
-    return None, "unclear" if matches else "pack"
+    if matches and matches[0] is not None and (
+        len(matches) == 1 or (len(set(matches)) == 1 and not any_phrase(text, ADD + ("and", "total", "each", "दोनों")))
+    ):
+        return matches[0], "pack", ()
+    alternatives = tuple(dict.fromkeys(value for value in matches if value is not None and value > 0))
+    return None, "unclear" if matches else "pack", alternatives
 
 
 CONTEXT_WORDS = set("""
     actually also and please can could you would i want need make set change replace send give me reduce update
-    it that this ones same quantity qty instead now order pack packs piece pieces bottle bottles unit
+    it that this ones same quantity qty instead now order pack packs packet packets piece pieces bottle bottles unit
     units pouches sachets from to more extra add increase decrease only the yes no ji haan han aur ke ka
     laga kar bhej bhejo de dijiye chahiye bhejna do please karo हाँ जी नहीं भेज भेजिए दे दीजिए का के
-    चाहिए रखिए लगा लगाइए कर और पीस पैक इतने बस டஜன் பேக் பாக்கெட் கொடுங்கள் வேண்டும் அனுப்புங்கள் சரி
+    चाहिए रखिए लगा लगाइए कर और पीस पैक इतने बस हां तो मुझे मेरे को उसके उसको वाली वाले भी दो hame hamko
+    of those these them for with ok okay ठीक है hai theek thik इसके इसको इसका उसका वो ये वही उतने रख लिख दीजिये டஜன் பேக் பாக்கெட் கொடுங்கள் வேண்டும் அனுப்புங்கள் சரி
 """.split())
 
 
@@ -371,8 +485,61 @@ def contextual_quantity(utterance):
         for phrase in phrases:
             text = text.replace(normalize(phrase), " ")
     text = re.sub(r"^(?:that s|that is|this is) (?:the )?wrong quantity ", "", text)
+    text = re.sub(r"^(?:(?:as|like) i (?:just )?(?:said|mentioned)|ठीक है|theek hai) ", "", text)
+    text = VERB_DO.sub(" ", text)
     text = NUMBER_RE.sub(" ", text)
     return bool(text.strip() or normalize(utterance)) and set(text.split()) <= CONTEXT_WORDS
+
+
+def equal_piece_count(utterance):
+    clause = alias_text(re.split(r"[.!?।,]+\s*", utterance.rstrip(" .!?।,"))[-1])
+    count = QUANTITY_EACH.search(clause) or REPEATED_EACH.search(clause)
+    if not count or any_phrase(clause, BOXES + OPENING_HESITATION + ("guess", "लगभग")):
+        return None
+    value = parse_number(count[1])
+    mentioned = {parse_number(m.group()) for m in NUMBER_RE.finditer(clause.replace("-", " "))}
+    return value if mentioned == {value} else None
+
+
+def paired_parachute_edits(utterance, parts, state, catalogue):
+    """Resolve the two product families separately, including a quantity referring to a selected pack."""
+    text = alias_text(utterance)
+    selected = (state["pending"] or {}).get("sku")
+    selected_advanced = selected and catalogue.products[selected].name.startswith("Parachute Advansed")
+    if len(parts) != 2 or not (contains(text, "parachute") and (selected_advanced or any_phrase(text, ADVANSED_TERMS))):
+        return ()
+    if any_phrase(text, OPENING_HESITATION + ("or", "या")):
+        return ()
+    edits = {}
+    for part in parts:
+        segment = alias_text(part)
+        if any_phrase(segment, ADVANSED_TERMS + ("jasmine", "aloe", "aloe vera")):
+            family = "Parachute Advansed"
+            reference = f"{family} {part}"
+        elif contains(segment, "parachute") or any_phrase(segment, REGULAR_PARACHUTE):
+            # Keep a separate named product such as hair cream out of this pair.
+            products, _ = match_products(catalogue, part)
+            if products and all("Coconut Oil" not in product.name for product in products):
+                return ()
+            family = "Parachute Coconut Oil"
+            reference = f"{family} {part}"
+        elif selected and contextual_quantity(part):
+            product = catalogue.products[selected]
+            if product.name == "Parachute Coconut Oil":
+                family = "Parachute Coconut Oil"
+            elif product.name.startswith("Parachute Advansed"):
+                family = "Parachute Advansed"
+            else:
+                return ()
+            reference = product.sku
+        else:
+            return ()
+        if family in edits:
+            return ()
+        products, _ = match_products(catalogue, reference)
+        quantity, unit, alternatives = quantities(part, {product.pack for product in products})
+        edits[family] = Edit(reference, quantity, unit, alternatives=alternatives)
+    return tuple(edits.values())
 
 
 def explicit_locale(text):
@@ -401,7 +568,9 @@ def detected_locale(text, current, speech_locale=None):
         if speech_locale in LOCALES:
             return speech_locale
         if any_phrase(text, ("actually", "could you", "can you", "can i", "i m", "i am", "make that",
-                             "please", "i need", "i want", "instead", "what is", "tomorrow")):
+                             "please", "i need", "i want", "instead", "what is", "what s", "tomorrow",
+                             "how much", "how many", "give me", "do you have", "which", "what", "send me",
+                             "the price", "the rate")):
             return "en-IN"
     return current
 
@@ -425,6 +594,7 @@ def budget_amount(utterance):
 def rule_turn(utterance, state, catalogue, *, speech_locale=None):
     text = normalize(utterance)
     current = state["locale"]
+    question = any(mark in utterance for mark in ("?", "？", "؟"))
     locale = detected_locale(text, current, speech_locale)
     explicit = explicit_locale(text) is not None
     turn = lambda intent, edits=(): Turn(intent, locale, edits, explicit)
@@ -450,24 +620,57 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
         return turn("callback")
     if any_phrase(text, ("competitor", "promotion from", "competitor promotion", "प्रतियोगी")):
         return turn("insight")
+    if any_phrase(text, WHO_QUESTION):
+        return turn("identity_question")
+    if state["phase"] == "shop":
+        numbers = [m for m in NUMBER_RE.finditer(SIZE_RE.sub(" ", alias_text(utterance)))]
+        asks = question or any_phrase(text, ("kitna", "कितना", "कितने", "how much", "what", "क्या", "बताओ", "बताइए"))
+        if any_phrase(text, BASKET_QUESTION):
+            return turn("basket_question")
+        if any_phrase(text, TOTAL_QUESTION) and asks and not numbers:
+            return turn("total_question")
+        detected, reference = match_products(catalogue, utterance)
+        pack_question = reference and any_phrase(text, PACK_WORDS)
+        if ((question or any_phrase(text, STOCK_QUESTION)) and not pack_question
+                and any_phrase(text, CATALOGUE_BROWSE + OTHER_COMPANIES)):
+            return turn("browse")
+        if (not reference and not numbers and any_phrase(text, OIL_WORDS)
+                and any_phrase(text, ORDER_ACTIONS + ("some", "कुछ", "थोड़ा"))):
+            return turn("browse")
+        if (reference and any_phrase(text, PRODUCT_ABOUT) and not numbers
+                and not any_phrase(text, STRONG_PRICE + STOCK_WORDS + PACK_WORDS + ("how much", "kitna", "कितना"))):
+            return turn("product_question", (Edit(utterance),))
+        if state.get("offer") and any_phrase(text, OFFER_REFUSAL) and not any_phrase(text, ORDER_ACTIONS):
+            return turn("skip_offer")
     if text in {"no", "nope", "nahi", "nahin", "नहीं", "இல்லை"} or any_phrase(text, DECLINE):
         return turn("decline")
     if any_phrase(text, HOLD_ORDER) and not any_phrase(text, ("don't want to spend", "do not want to spend")):
         return turn("hold_order")
-    if text in AFFIRM and any(mark in utterance for mark in ("?", "？", "؟")):
+    if text in PERMISSION_ONLY or HINDI_INVITATION.fullmatch(text):
+        if question:
+            return turn("unclear")
+        if state["phase"] == "verify" and text.split()[0] in {"हाँ", "हां", "हा", "haan", "han", "ji"}:
+            return turn("affirm")
+        if state["phase"] == "permission":
+            return turn("permission_granted")
+        return turn("continue" if state["phase"] == "shop" else "unclear")
+    affirmation = text in AFFIRM or is_affirmation(text)
+    if affirmation and question:
         return turn("summary" if state["phase"] == "shop" and state["basket"] else "unclear")
-    if text in AFFIRM or (state["phase"] in {"verify", "permission", "shop"} and text in ACKNOWLEDGEMENT):
+    if affirmation or (state["phase"] in {"verify", "permission", "shop"} and text in ACKNOWLEDGEMENT):
         return turn("affirm")
-    if text == "हाजी" and (state["phase"] in {"verify", "permission"} or state.get("offer")):
+    if (text in {"हाजी", "haji", "હાજી"} and current == "hi-IN" and not question
+            and (state["phase"] in {"verify", "permission"} or state.get("offer"))):
         return turn("affirm")
-    if state["phase"] == "permission" and text in PERMISSION_ONLY:
-        return turn("affirm")
+    direct_identity = not question and not any_phrase(text, OPENING_HESITATION + CONDITIONS)
+    if direct_identity and (ORDER_HANDLER.search(text) or any_phrase(text, IDENTITY_STATEMENTS)) and not any_phrase(text, ORDER_ACTIONS):
+        return turn("identity")
     if state["phase"] == "verify":
         introduced_store = (
             state.get("contact_store") and contains(text, state["contact_store"])
             and any_phrase(text, ("this is", "speaking for", "i handle orders for", "haan", "हाँ", "ஆம்"))
         )
-        if text in IDENTITY_ONLY or introduced_store:
+        if direct_identity and (text in IDENTITY_ONLY or introduced_store or SELF_HANDLER.fullmatch(text)):
             return turn("identity")
     if explicit and switch_only(text):
         return turn("language")
@@ -512,9 +715,25 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
         _, reference = match_products(catalogue, utterance)
         return turn("larger_pack", (Edit(utterance),) if reference else ())
 
-    parts = [part.strip() for part in re.split(r"\s+(?:and|aur|और|மேலும்)\s+|;+", utterance, flags=re.I) if part.strip()]
+    if state["phase"] == "shop" and not question and not match_products(catalogue, utterance)[1]:
+        if len(state.get("paired_order", ())) == 2 or (not state.get("paired_order") and len(state["basket"]) == 2):
+            value = equal_piece_count(utterance)
+            if value:
+                if state.get("paired_order"):
+                    return turn("paired_quantity", (Edit(quantity=value),))
+                return turn("edit", tuple(Edit(sku, value) for sku in state["basket"]))
+
+    parts = [part.strip() for part in re.split(r",\s*also\s+|\s+(?:and|aur|और|மேலும்|also)\s+|;+", utterance, flags=re.I) if part.strip()]
     if len(parts) > 8:
         return turn("unclear")
+    if state["phase"] in {"permission", "shop"} and not any_phrase(text, PRICE + STOCK_QUESTION):
+        if (any_phrase(text, ("or", "या")) and contains(text, "parachute") and any_phrase(text, ADVANSED_TERMS)
+                and any_phrase(text, REGULAR_PARACHUTE)):
+            return turn("paired_choice")
+        if not question and (wants_order or state.get("paired_order")):
+            pair = paired_parachute_edits(utterance, parts, state, catalogue)
+            if pair:
+                return turn("paired_order", pair)
     if len(parts) <= 1 or not all(match_products(catalogue, part)[1] for part in parts):
         parts = [utterance]
     edits = []
@@ -522,7 +741,7 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
         segment = alias_text(part)
         detected, reference = match_products(catalogue, part)
         scope = detected or list(catalogue.products.values())
-        quantity, unit = quantities(part, {p.pack for p in scope})
+        quantity, unit, alternatives = quantities(part, {p.pack for p in scope})
         operation = "remove" if any_phrase(segment, REMOVE) and reference else "set"
         if any_phrase(segment, ("more", "extra", "aur badha", "और बढ़ा")) and unit == "pack":
             operation = "add"
@@ -531,20 +750,23 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
         ):
             if not reference and unit == "pack" and quantity is not None and not contextual_quantity(part):
                 return turn("unclear")
-            edits.append(Edit(part if reference else "", quantity, unit, operation))
+            edits.append(Edit(part if reference else "", quantity, unit, operation, alternatives))
 
-    if any_phrase(text, PRICE):
+    stock_question = any_phrase(text, STOCK_QUESTION) or (any_phrase(text, STOCK_WORDS) and not any_phrase(text, REORDER) and (
+        question or any_phrase(text, ("how much", "how many", "kitna", "कितना", "कितने"))))
+    if any_phrase(text, STRONG_PRICE) or (any_phrase(text, PRICE) and not stock_question):
         return turn("quote", tuple(edits))
-    if any_phrase(text, PACK_OPTIONS + STOCK_QUESTION):
+    if any_phrase(text, PACK_OPTIONS) or stock_question:
         return turn("discover", tuple(edits))
-    if any_phrase(text, REORDER) and not any(edit.quantity is not None or edit.operation == "remove" for edit in edits):
-        if edits or any_phrase(text, ("suggest", "recommend", "what should i order", "क्या लेना")):
+    if any_phrase(text, REORDER + BESTSELLER) and not any(edit.quantity is not None or edit.operation == "remove" for edit in edits):
+        if edits or any_phrase(text, RECOMMEND):
             return turn("recommend", tuple(edits))
         return turn("needs")
     pending_kind = (state["pending"] or {}).get("kind")
     awaiting_quantity = pending_kind in {"quantity", "stock", "product"}
     bare_quantity = bool(state["focus"] or awaiting_quantity) and contextual_quantity(utterance)
-    if edits and (wants_order or bare_quantity or (awaiting_quantity and any(edit.product for edit in edits))):
+    named_count = state["phase"] == "shop" and any(edit.product and edit.quantity for edit in edits)
+    if edits and (wants_order or bare_quantity or named_count or (awaiting_quantity and any(edit.product for edit in edits))):
         return turn("edit", tuple(edits))
     if edits:
         return turn("discover", tuple(edits))

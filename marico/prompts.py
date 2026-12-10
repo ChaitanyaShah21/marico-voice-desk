@@ -1,232 +1,436 @@
-"""Localized dialogue for verified facts and call transitions."""
+"""Localized dialogue for verified facts and call transitions.
+
+Every reply is polite and hands the turn back with one clear question, so the
+retailer always knows what the assistant needs next.
+"""
 
 from .catalogue import rupees
 
 
 MESSAGES = {
     "verify": (
-        "Hello! I’m Marico’s automated order assistant. Am I speaking with someone who handles orders for {store}?",
-        "नमस्ते! मैं Marico का ऑर्डर सहायक हूँ। क्या मैं {store} के ऑर्डर संभालने वाले व्यक्ति से बात कर रहा हूँ?",
+        "Hello, this is Marico’s automated order assistant. Am I speaking with the person who handles orders for {store}?",
+        "नमस्ते जी, मैं Marico का ऑर्डर सहायक बोल रहा हूँ। क्या आप {store} के ऑर्डर देखते हैं?",
         "வணக்கம்! நான் Marico நிறுவனத்தின் தானியங்கி ஆர்டர் உதவியாளர். {store} கடையில் ஆர்டர் செய்பவருடன் பேசுகிறேனா?",
     ),
     "permission": (
-        "Thanks. Is now a good time to talk about replenishing your stock?",
-        "धन्यवाद। क्या अभी स्टॉक के ऑर्डर के लिए बात कर सकते हैं?",
-        "நன்றி. கடைக்குத் தேவையான சரக்கைப் பற்றி இப்போது பேசலாமா?",
+        "Thank you. Do you have a minute to talk about your stock?",
+        "धन्यवाद जी। क्या अभी स्टॉक के बारे में एक मिनट बात कर सकते हैं?",
+        "நன்றி. கடைக்குத் தேவையான சரக்கைப் பற்றி இப்போது ஒரு நிமிடம் பேசலாமா?",
     ),
     "language_offer": (
-        "We have {language} as your preference. Would you like to continue in English or Hindi, or have a person call you in {language}?",
-        "आपकी पसंदीदा भाषा {language} है। क्या अंग्रेज़ी या हिंदी में बात करें, या {language} में किसी प्रतिनिधि से बात करना चाहेंगे?",
+        "We have {language} as your preferred language. Would you like to continue in English or Hindi, or shall I ask a colleague to call you in {language}?",
+        "आपकी पसंदीदा भाषा {language} है। क्या हम अंग्रेज़ी या हिंदी में बात करें, या {language} में हमारे प्रतिनिधि आपको कॉल करें?",
         "உங்கள் விருப்ப மொழி {language}. ஆங்கிலம் அல்லது இந்தியில் பேசலாமா? அல்லது {language} பேசும் ஒருவரை அழைக்கச் சொல்லவா?",
     ),
     "needs": (
-        "What are you running low on today?",
-        "बताइए, आज किस सामान का स्टॉक कम है?",
-        "இன்று எந்தப் பொருளின் இருப்பு குறைவாக உள்ளது?",
+        "Please tell me, what are you running low on today?",
+        "जी, बताइए। आज किस सामान का स्टॉक कम है?",
+        "சொல்லுங்கள், இன்று எந்தப் பொருளின் இருப்பு குறைவாக உள்ளது?",
+    ),
+    "needs_example": (
+        "Of course. Which product would you like me to check for you?",
+        "जी ज़रूर। बताइए, आपके लिए कौन सा सामान देखूँ?",
+        "நிச்சயமாக. எந்தப் பொருளைப் பார்க்க வேண்டும் என்று சொல்லுங்கள்.",
     ),
     "verify_again": (
-        "Could you confirm whether you handle orders for {store}?",
-        "क्या आप {store} के ऑर्डर संभालते हैं?",
-        "{store} கடையில் ஆர்டர் செய்வது நீங்களா?",
+        "Sorry, just to confirm, do you handle orders for {store}?",
+        "माफ़ कीजिए, क्या आप ही {store} के ऑर्डर संभालते हैं?",
+        "மன்னிக்கவும், {store} கடையில் ஆர்டர் செய்வது நீங்களா?",
+    ),
+    "verify_clarify": (
+        "Could you tell me who I should speak to about stock orders for {store}?",
+        "कृपया बताइए, {store} में स्टॉक के ऑर्डर के लिए किससे बात करूँ?",
+        "{store} கடையின் சரக்கு ஆர்டரைப் பற்றி யாரிடம் பேசலாம் என்று சொல்ல முடியுமா?",
     ),
     "permission_again": (
-        "Is now a convenient time, or would you prefer a callback?",
-        "क्या अभी बात कर सकते हैं, या बाद में कॉल करूँ?",
+        "Is now a good time, or would you prefer that I call back later?",
+        "क्या अभी बात करना ठीक रहेगा, या मैं बाद में कॉल करूँ?",
         "இப்போது பேசலாமா? அல்லது பிறகு அழைக்கலாமா?",
     ),
+    "permission_clarify": (
+        "Would you like to talk about your stock now?",
+        "क्या अभी स्टॉक के बारे में बात कर लें?",
+        "சரக்கைப் பற்றி இப்போது பேசலாமா?",
+    ),
+    "opening_end": (
+        "I’ll leave it here for now. Thank you for your time, and have a good day.",
+        "ठीक है जी, मैं अभी कॉल यहीं रखता हूँ। आपके समय के लिए धन्यवाद।",
+        "சரி, அழைப்பை இத்துடன் முடிக்கிறேன். உங்கள் நேரத்திற்கு நன்றி.",
+    ),
     "wrong": (
-        "Thanks for letting me know. I’ll end the call here.",
-        "बताने के लिए धन्यवाद। मैं कॉल यहीं समाप्त करता हूँ।",
-        "தெரிவித்ததற்கு நன்றி. இந்த அழைப்பை இத்துடன் முடிக்கிறேன்.",
+        "Thank you for letting me know, and sorry for the trouble. I’ll end the call here.",
+        "बताने के लिए धन्यवाद, असुविधा के लिए माफ़ी चाहता हूँ। मैं कॉल यहीं समाप्त करता हूँ।",
+        "தெரிவித்ததற்கு நன்றி, சிரமத்திற்கு மன்னிக்கவும். இந்த அழைப்பை இத்துடன் முடிக்கிறேன்.",
     ),
     "opt_out": (
-        "I’ve recorded your preference. We’ll stop these calls to this contact.",
-        "आपकी पसंद दर्ज कर ली है। इस नंबर पर आगे ऐसे कॉल नहीं आएँगे।",
-        "உங்கள் விருப்பத்தைப் பதிவு செய்துவிட்டேன். இந்த எண்ணுக்கு இனி இதுபோன்ற அழைப்புகள் வராது.",
+        "Understood, I’ve recorded your preference. We won’t make these calls to this number again. Thank you.",
+        "जी, आपकी पसंद दर्ज कर ली है। इस नंबर पर आगे ऐसे कॉल नहीं आएँगे। धन्यवाद।",
+        "உங்கள் விருப்பத்தைப் பதிவு செய்துவிட்டேன். இந்த எண்ணுக்கு இனி இதுபோன்ற அழைப்புகள் வராது. நன்றி.",
     ),
     "busy": (
-        "Of course. What day and time would be convenient for a callback?",
-        "ज़रूर। दोबारा कॉल करने के लिए कौन सा दिन और समय ठीक रहेगा?",
+        "Of course. What day and time would suit you for a callback?",
+        "जी ज़रूर। दोबारा कॉल करने के लिए कौन सा दिन और समय ठीक रहेगा?",
         "நிச்சயமாக. மீண்டும் அழைக்க எந்த நாளும் நேரமும் வசதியாக இருக்கும்?",
     ),
+    "busy_retry": (
+        "Sorry, I didn’t catch the time. Could you say a day and time between 9 AM and 8 PM, for example ‘tomorrow at 11 AM’?",
+        "माफ़ कीजिए, समय ठीक से समझ नहीं पाया। कृपया सुबह 9 से रात 8 बजे के बीच का दिन और समय बताइए, जैसे ‘कल सुबह 11 बजे’।",
+        "மன்னிக்கவும், நேரம் புரியவில்லை. காலை 9 முதல் இரவு 8 மணிக்குள் ஒரு நாளும் நேரமும் சொல்லுங்கள், உதாரணமாக ‘நாளை காலை 11 மணிக்கு’.",
+    ),
     "callback": (
-        "I’ve noted your callback for {when} India time. Thanks for your time.",
-        "{when} भारत के समय पर आपका कॉलबैक दर्ज कर लिया है। धन्यवाद।",
-        "இந்திய நேரப்படி {when} மீண்டும் அழைக்கப் பதிவு செய்துள்ளேன். நன்றி.",
+        "Thank you. I’ve noted a callback for {when} India time. Have a good day.",
+        "धन्यवाद जी। {when} भारत के समय पर आपका कॉलबैक दर्ज कर लिया है।",
+        "நன்றி. இந்திய நேரப்படி {when} மீண்டும் அழைக்கப் பதிவு செய்துள்ளேன்.",
     ),
     "close": (
-        "Understood. Thanks for your time.",
-        "ठीक है। समय देने के लिए धन्यवाद।",
-        "சரி. உங்கள் நேரத்திற்கு நன்றி.",
+        "No problem at all. Thank you for your time, and have a good day.",
+        "कोई बात नहीं जी। समय देने के लिए धन्यवाद, आपका दिन शुभ हो।",
+        "பரவாயில்லை. உங்கள் நேரத்திற்கு நன்றி.",
     ),
     "human": (
-        "I’ve recorded a request for a sales representative to follow up.",
-        "मैंने सेल्स प्रतिनिधि से बात कराने का अनुरोध दर्ज कर दिया है।",
-        "விற்பனைப் பிரதிநிதி உங்களைத் தொடர்புகொள்ளக் கோரிக்கை பதிவு செய்துள்ளேன்.",
+        "Of course. I’ve asked a sales representative to get in touch with you. Thank you for your time.",
+        "जी ज़रूर। मैंने सेल्स प्रतिनिधि से आपसे संपर्क करने का अनुरोध दर्ज कर दिया है। धन्यवाद।",
+        "நிச்சயமாக. விற்பனைப் பிரதிநிதி உங்களைத் தொடர்புகொள்ளக் கோரிக்கை பதிவு செய்துள்ளேன். நன்றி.",
     ),
     "complaint": (
-        "I’m sorry there was an issue with the delivery. I’ve recorded it for a sales representative to follow up.",
-        "डिलीवरी में दिक्कत हुई, उसके लिए खेद है। मैंने इसे सेल्स प्रतिनिधि के लिए दर्ज कर लिया है।",
-        "விநியோகத்தில் சிக்கல் ஏற்பட்டதற்கு வருந்துகிறேன். விற்பனைப் பிரதிநிதி கவனிக்கப் புகாரைப் பதிவு செய்துள்ளேன்.",
+        "I’m sorry there was a problem with the delivery. I’ve recorded it so a sales representative can follow up with you.",
+        "डिलीवरी में दिक्कत के लिए हमें खेद है। मैंने इसे दर्ज कर लिया है, सेल्स प्रतिनिधि आपसे संपर्क करेंगे।",
+        "விநியோகத்தில் சிக்கல் ஏற்பட்டதற்கு வருந்துகிறோம். விற்பனைப் பிரதிநிதி கவனிக்கப் புகாரைப் பதிவு செய்துள்ளேன்.",
     ),
     "insight": (
-        "Thanks for sharing what you’re seeing in the market. I’ve made a note. Have a good day.",
-        "बाज़ार की जानकारी साझा करने के लिए धन्यवाद। मैंने नोट कर लिया है।",
+        "Thank you for sharing what you’re seeing in the market. I’ve made a note of it. Have a good day.",
+        "बाज़ार की जानकारी देने के लिए धन्यवाद जी। मैंने नोट कर लिया है।",
         "சந்தைத் தகவலை பகிர்ந்ததற்கு நன்றி. அதை பதிவு செய்துள்ளேன்.",
     ),
     "discount": (
-        "I can quote the distributor billing price on file. Would you like a representative to review the discount request?",
-        "मैं दर्ज डिस्ट्रीब्यूटर बिलिंग रेट बता सकता हूँ। क्या छूट के बारे में सेल्स प्रतिनिधि से बात करना चाहेंगे?",
+        "I can share the distributor billing price, but I can’t approve discounts. Would you like a sales representative to discuss it with you?",
+        "मैं डिस्ट्रीब्यूटर का बिलिंग रेट बता सकता हूँ, लेकिन छूट तय नहीं कर सकता। क्या छूट के बारे में सेल्स प्रतिनिधि आपसे बात करें?",
         "பதிவில் உள்ள விநியோகஸ்தர் விலையைச் சொல்ல முடியும். தள்ளுபடி பற்றி விற்பனைப் பிரதிநிதி தொடர்புகொள்ளட்டுமா?",
     ),
     "language": (
         "Of course, we can continue in English.",
-        "ज़रूर, हम हिंदी में बात कर सकते हैं।",
+        "जी ज़रूर, हम हिंदी में बात कर सकते हैं।",
         "நிச்சயமாக, தமிழில் தொடரலாம்.",
     ),
+    "silence": (
+        "Sorry, I couldn’t hear you. Could you please say that again?",
+        "माफ़ कीजिए, आपकी आवाज़ नहीं आई। क्या आप दोबारा बोलेंगे?",
+        "மன்னிக்கவும், உங்கள் குரல் கேட்கவில்லை. மீண்டும் சொல்ல முடியுமா?",
+    ),
     "clarify": (
-        "Could you say the product, pack size and quantity again?",
-        "उत्पाद का नाम, पैक का साइज़ और संख्या फिर से बताएँगे?",
-        "பொருள் பெயர், பேக் அளவு, எண்ணிக்கை ஆகியவற்றை மீண்டும் சொல்ல முடியுமா?",
+        "Sorry, I didn’t quite catch that. Could you please tell me the product, pack size and quantity again?",
+        "माफ़ कीजिए, ठीक से समझ नहीं पाया। कृपया सामान का नाम, पैक साइज़ और संख्या एक बार फिर बताइए।",
+        "மன்னிக்கவும், சரியாகப் புரியவில்லை. பொருள் பெயர், பேக் அளவு, எண்ணிக்கையை மீண்டும் சொல்ல முடியுமா?",
+    ),
+    "clarify_need": (
+        "Sorry, could you say that again? The product name or pack size will help me find it.",
+        "माफ़ कीजिए, ठीक से सुन नहीं पाया। आप किस सामान की बात कर रहे थे?",
+        "மன்னிக்கவும், மீண்டும் சொல்ல முடியுமா? பொருளின் பெயர் அல்லது பேக் அளவைச் சொன்னால் பார்த்துச் சொல்கிறேன்.",
     ),
     "hold_order": (
-        "I’ve paused checkout. Tell me what to change, or say if you want to cancel the order.",
-        "मैंने ऑर्डर रोक दिया है। बताइए क्या बदलना है, या क्या पूरा ऑर्डर रद्द करना है?",
+        "Of course, I’ve paused the order. Please tell me what you’d like to change, or let me know if you’d like to cancel it.",
+        "जी, मैंने ऑर्डर रोक दिया है। कृपया बताइए क्या बदलना है, या क्या पूरा ऑर्डर रद्द कर दूँ?",
         "ஆர்டரைத் தற்காலிகமாக நிறுத்தியுள்ளேன். என்ன மாற்ற வேண்டும் அல்லது ரத்து செய்ய வேண்டுமா என்று சொல்லுங்கள்.",
     ),
     "conditional_order": (
-        "I’ve paused the order because I can’t verify that condition here. Would you like a sales representative to follow up?",
-        "मैंने ऑर्डर रोक दिया है क्योंकि इस शर्त की पुष्टि यहाँ नहीं हो सकती। क्या सेल्स प्रतिनिधि आपसे बात करें?",
+        "I’ve paused the order because I can’t confirm that condition on this call. Would you like a sales representative to follow up?",
+        "मैंने ऑर्डर रोक दिया है, क्योंकि इस शर्त की पुष्टि मैं इस कॉल पर नहीं कर सकता। क्या सेल्स प्रतिनिधि आपसे बात करें?",
         "அந்த நிபந்தனையை இங்கே உறுதி செய்ய முடியாததால் ஆர்டரை நிறுத்தியுள்ளேன். விற்பனைப் பிரதிநிதி தொடர்புகொள்ளட்டுமா?",
     ),
     "condition_hold": (
-        "The order is still on hold. I can ask a representative to check the condition. To proceed without it, say ‘continue without that condition’.",
-        "ऑर्डर अभी रुका है। प्रतिनिधि से शर्त की जाँच करा सकते हैं। बिना शर्त आगे बढ़ने के लिए कहें ‘उस शर्त के बिना आगे बढ़ें’।",
+        "The order is still on hold. I can ask a representative to check the condition. To go ahead without it, please say ‘continue without that condition’.",
+        "ऑर्डर अभी रुका हुआ है। प्रतिनिधि से शर्त की जाँच करा सकते हैं। बिना शर्त आगे बढ़ने के लिए कृपया कहें ‘उस शर्त के बिना आगे बढ़ें’।",
         "ஆர்டர் இன்னும் நிறுத்தப்பட்டுள்ளது. பிரதிநிதி நிபந்தனையைச் சரிபார்க்கலாம். நிபந்தனை இல்லாமல் தொடர ‘அந்த நிபந்தனை இல்லாமல் தொடருங்கள்’ என்று சொல்லுங்கள்.",
     ),
     "repeat_request": (
-        "Understood. Please tell me the product, pack and quantity you want to order now.",
-        "ठीक है। अब उत्पाद, पैक साइज़ और संख्या फिर से बताइए।",
+        "Understood. Please tell me the product, pack and quantity you’d like to order now.",
+        "ठीक है जी। अब कृपया सामान, पैक साइज़ और संख्या फिर से बताइए।",
         "சரி. இப்போது வேண்டிய பொருள், பேக் அளவு, எண்ணிக்கையை மீண்டும் சொல்லுங்கள்.",
     ),
     "shelf_stock": (
-        "Understood. Do you want to top up today? If so, how many packs would you like?",
-        "समझ गया। क्या आज स्टॉक भरना है? अगर हाँ, तो कितने पैक चाहिए?",
+        "Understood, thank you. Would you like to top up anything today? If so, how many would you like?",
+        "समझ गया जी। क्या आज कुछ स्टॉक भरना है? अगर हाँ, तो कितने पैक भेज दूँ?",
         "புரிந்தது. இன்று கூடுதல் சரக்கு வேண்டுமா? வேண்டுமென்றால் எத்தனை பேக் வேண்டும்?",
     ),
     "budget_ask": (
-        "What’s the maximum total in rupees for this basket?",
-        "इस ऑर्डर का ज़्यादा से ज़्यादा बजट कितने रुपये है?",
+        "Sure. What’s the maximum total in rupees you’d like to keep this order within?",
+        "जी ज़रूर। इस ऑर्डर का ज़्यादा से ज़्यादा बजट कितने रुपये रखूँ?",
         "இந்த ஆர்டரின் அதிகபட்ச பட்ஜெட் எத்தனை ரூபாய்?",
     ),
     "budget_set": (
-        "I’ll keep the order within {budget} rupees.",
-        "मैं ऑर्डर {budget} रुपये के अंदर रखूँगा।",
+        "Of course, I’ll keep the order within {budget} rupees.",
+        "जी, मैं ऑर्डर {budget} रुपये के अंदर रखूँगा।",
         "ஆர்டரை {budget} ரூபாய்க்குள் வைத்துக்கொள்கிறேன்.",
     ),
     "budget_exceeded": (
-        "That basket totals {total} rupees, above your {budget} rupee limit. What quantity or item would you like to change?",
-        "यह ऑर्डर {total} रुपये का है, जो {budget} रुपये के बजट से ज़्यादा है। कौन सा सामान या संख्या बदलना चाहेंगे?",
+        "That would bring the order to {total} rupees, which is above your {budget} rupee limit. Which item or quantity would you like to change?",
+        "इससे ऑर्डर {total} रुपये का हो जाएगा, जो आपके {budget} रुपये के बजट से ज़्यादा है। कृपया बताइए, कौन सा सामान या संख्या बदलें?",
         "இந்த ஆர்டர் {total} ரூபாய். உங்கள் {budget} ரூபாய் வரம்பை மீறுகிறது. எந்தப் பொருளை அல்லது எண்ணிக்கையை மாற்ற விரும்புகிறீர்கள்?",
     ),
     "product_information": (
-        "Use the current pack label for ingredients, allergens or expiry. I don’t have those details here. Would you like a sales representative to follow up?",
-        "सामग्री, एलर्जी या एक्सपायरी के लिए मौजूदा पैक का लेबल देखें। क्या सेल्स प्रतिनिधि आपसे बात करें?",
+        "For ingredients, allergens or expiry, please check the current pack label. I don’t have those details here. Would you like a sales representative to follow up?",
+        "सामग्री, एलर्जी या एक्सपायरी की जानकारी के लिए कृपया पैक का लेबल देखें, यह जानकारी मेरे पास नहीं है। क्या सेल्स प्रतिनिधि आपसे बात करें?",
         "பொருட்கள், ஒவ்வாமை அல்லது காலாவதி விவரங்களுக்கு தற்போதைய பேக் லேபிளைப் பாருங்கள். விற்பனைப் பிரதிநிதி தொடர்புகொள்ளட்டுமா?",
     ),
     "service_question": (
-        "A sales representative can check delivery, order status or credit. Would you like them to follow up?",
-        "डिलीवरी, ऑर्डर की स्थिति या उधार की जानकारी सेल्स प्रतिनिधि देख सकते हैं। क्या वे आपसे संपर्क करें?",
+        "A sales representative can check delivery, order status or credit for you. Would you like them to follow up?",
+        "डिलीवरी, ऑर्डर की स्थिति या उधार की जानकारी सेल्स प्रतिनिधि दे सकते हैं। क्या वे आपसे संपर्क करें?",
         "விநியோகம், ஆர்டர் நிலை அல்லது கடன் குறித்து விற்பனைப் பிரதிநிதி சரிபார்க்கலாம். அவர் தொடர்புகொள்ளட்டுமா?",
     ),
     "margin_question": (
-        "I can quote the distributor billing price and printed MRP. Your margin depends on your actual selling price and costs. Would you like a sales representative to help compare packs or commercial terms?",
-        "मैं बिलिंग रेट और छपा MRP बता सकता हूँ। मार्जिन आपकी असली बिक्री कीमत और लागत पर निर्भर है। क्या पैक या शर्तों की तुलना के लिए सेल्स प्रतिनिधि से बात करना चाहेंगे?",
+        "I can share the distributor billing price and the printed MRP. Your margin depends on your selling price and costs. Would you like a sales representative to help compare packs or terms?",
+        "मैं बिलिंग रेट और छपा हुआ MRP बता सकता हूँ। मार्जिन आपकी बिक्री कीमत और लागत पर निर्भर करता है। क्या तुलना के लिए सेल्स प्रतिनिधि आपसे बात करें?",
         "விநியோகஸ்தர் விலையையும் அச்சிடப்பட்ட MRP-யையும் சொல்ல முடியும். லாபம் உங்கள் விற்பனை விலையையும் செலவையும் பொறுத்தது. ஒப்பிட பிரதிநிதி தொடர்புகொள்ளட்டுமா?",
     ),
     "message_question": (
-        "I can quote prices on this call. Would you like a sales representative to follow up about your messaging preference?",
-        "मैं इस कॉल पर कीमत बता सकता हूँ। संदेश पाने की आपकी पसंद के बारे में क्या सेल्स प्रतिनिधि संपर्क करें?",
+        "I can share prices on this call. Would you like a sales representative to follow up about messages?",
+        "मैं इस कॉल पर कीमत बता सकता हूँ। मैसेज के बारे में क्या सेल्स प्रतिनिधि आपसे संपर्क करें?",
         "இந்த அழைப்பில் விலைகளைச் சொல்ல முடியும். செய்தி அனுப்பும் விருப்பம் குறித்து விற்பனைப் பிரதிநிதி தொடர்புகொள்ளட்டுமா?",
     ),
     "repeat_named_product": (
-        "I can look up the last quantity for an individual product. Which product and pack would you like to repeat?",
-        "किसी एक उत्पाद की पिछली संख्या देख सकता हूँ। कौन सा उत्पाद और पैक फिर से चाहिए?",
+        "I can look up what you ordered last time for a single product. Which product and pack would you like to repeat?",
+        "मैं किसी एक सामान की पिछली संख्या देख सकता हूँ। कृपया बताइए, कौन सा सामान और पैक दोबारा चाहिए?",
         "ஒரு பொருளின் முந்தைய எண்ணிக்கையைப் பார்க்க முடியும். எந்தப் பொருள், பேக் மீண்டும் வேண்டும்?",
     ),
     "split_order": (
-        "I need to clarify one or more items, so I left the basket as it was. Please give me one product, pack size and quantity at a time.",
-        "कुछ सामान की जानकारी स्पष्ट नहीं है, इसलिए ऑर्डर में बदलाव नहीं किया। एक बार में एक उत्पाद, पैक साइज़ और संख्या बताइए।",
-        "சில பொருட்களின் விவரங்கள் தெளிவாக இல்லை. ஆர்டரை மாற்றவில்லை. ஒவ்வொரு பொருளின் பெயர், பேக் அளவு, எண்ணிக்கையைத் தனித்தனியாகச் சொல்லுங்கள்.",
+        "Sorry, I couldn’t follow all of those items, so I haven’t changed your order yet. Could you give me one product, pack and quantity at a time?",
+        "माफ़ कीजिए, सभी सामान ठीक से समझ नहीं पाया, इसलिए ऑर्डर में अभी बदलाव नहीं किया। कृपया एक-एक करके सामान, पैक और संख्या बताइए।",
+        "மன்னிக்கவும், சில பொருட்கள் தெளிவாக இல்லை. ஆர்டரை மாற்றவில்லை. ஒவ்வொரு பொருளின் பெயர், பேக் அளவு, எண்ணிக்கையைத் தனித்தனியாகச் சொல்லுங்கள்.",
     ),
     "unknown": (
-        "I can help with catalogue packs, billing prices, stock and order quantities. Would you like a sales representative to follow up?",
-        "मैं पैक, बिलिंग रेट, उपलब्ध स्टॉक और ऑर्डर की संख्या बता सकता हूँ। क्या सेल्स प्रतिनिधि से बात करना चाहेंगे?",
-        "பேக், விலை, இருப்பு, ஆர்டர் எண்ணிக்கை ஆகியவற்றில் உதவ முடியும். விற்பனைப் பிரதிநிதி தொடர்புகொள்ளட்டுமா?",
+        "Sorry, I didn’t quite follow. I can help with products, prices, stock and your order. Would you like a sales representative to call you instead?",
+        "माफ़ कीजिए, मैं ठीक से समझ नहीं पाया। मैं सामान, रेट, स्टॉक और ऑर्डर में मदद कर सकता हूँ। क्या आप चाहेंगे कि सेल्स प्रतिनिधि आपसे बात करें?",
+        "மன்னிக்கவும், புரியவில்லை. பேக், விலை, இருப்பு, ஆர்டர் ஆகியவற்றில் உதவ முடியும். விற்பனைப் பிரதிநிதி தொடர்புகொள்ளட்டுமா?",
     ),
     "choose": (
-        "Which pack did you mean? I have {options}.",
-        "कौन सा पैक चाहिए? मेरे पास ये विकल्प हैं। {options}।",
+        "Which pack would you like? We have {options}.",
+        "इसमें {options} मिलते हैं। आपको कौन सा पैक चाहिए?",
         "எந்தப் பேக் வேண்டும்? {options} ஆகியவை உள்ளன.",
     ),
+    "which_line": (
+        "Sorry, which item should I make {quantity}: {options}?",
+        "माफ़ कीजिए, {quantity} पीस किस सामान के लिए रखूँ: {options}?",
+        "மன்னிக்கவும், {quantity} எந்தப் பொருளுக்கு: {options}?",
+    ),
+    "pack_clarify": (
+        "Just so I get the right one, which pack would you like: {options}?",
+        "जी, सही पैक लिखने के लिए बताइए, इनमें से कौन सा चाहिए: {options}?",
+        "சரியான பேக்கைக் குறிக்க, இதில் எது வேண்டும்: {options}?",
+    ),
+    "pack_retry": (
+        "Sorry, you can just say the pack, for example {example}.",
+        "माफ़ कीजिए, सिर्फ़ पैक का नाम बता दीजिए, जैसे {example}।",
+        "மன்னிக்கவும், பேக்கின் பெயர் மட்டும் சொல்லலாம். உதாரணமாக {example}.",
+    ),
+    "paired_intro": (
+        "Sure, I’ve noted both regular Parachute and Parachute Advansed. Let’s pick the packs one at a time. {question}",
+        "जी, रेगुलर Parachute और Parachute Advansed, दोनों नोट कर लिए हैं। एक-एक करके पैक तय कर लेते हैं। {question}",
+        "சரி, ரெகுலர் Parachute மற்றும் Parachute Advansed இரண்டையும் குறித்துக்கொண்டேன். ஒவ்வொன்றாகப் பேக்கைத் தேர்வு செய்யலாம். {question}",
+    ),
+    "paired_choice": (
+        "Of course. Would you like both regular Parachute and Advansed, or just one of them?",
+        "जी, क्या आपको रेगुलर Parachute और Advansed दोनों चाहिए, या इनमें से एक?",
+        "ரெகுலர் Parachute, Advansed இரண்டுமே வேண்டுமா? அல்லது ஒன்று போதுமா?",
+    ),
+    "each_quantity": (
+        "Got it, {quantity} pieces of each.",
+        "ठीक है जी, दोनों के {quantity}-{quantity} पीस।",
+        "சரி. ஒவ்வொன்றும் {quantity} பீஸ்.",
+    ),
+    "line_added": (
+        "Thank you, I’ve added {quantity} of {product} to your order.",
+        "जी, {product} के {quantity} पीस ऑर्डर में जोड़ दिए हैं।",
+        "{product} {quantity} பீஸ் ஆர்டரில் சேர்த்துவிட்டேன்.",
+    ),
     "quantity": (
-        "How many sellable units of {product} would you like?",
-        "{product} के कितने पैक चाहिए?",
+        "How many {product} would you like?",
+        "जी, {product} के कितने पैक भेज दूँ?",
         "{product} எத்தனை பேக் வேண்டும்?",
     ),
+    "quantity_clarify": (
+        "Sorry, how many {product} should I put down?",
+        "माफ़ कीजिए, {product} के कुल कितने पीस लिख दूँ?",
+        "மன்னிக்கவும், {product} மொத்தம் எத்தனை பீஸ் குறிக்கட்டும்?",
+    ),
+    "quantity_conflict": (
+        "I heard {counts} for {product}. Which number should I keep?",
+        "{product} के लिए मुझे {counts} सुनाई दिया। कृपया बताइए, कितने पीस रखूँ?",
+        "{product} க்கு {counts} என்று கேட்டது. எந்த எண்ணிக்கையை வைக்கலாம்?",
+    ),
     "box": (
-        "How many individual units does that come to? I don’t have a confirmed box size for this item.",
-        "कुल कितने पीस होंगे? इस सामान के एक बॉक्स में कितने पीस हैं, इसकी पक्की जानकारी मेरे पास नहीं है।",
+        "Could you tell me the total number of pieces? I don’t have a confirmed box size for this item.",
+        "कृपया कुल कितने पीस चाहिए, यह बता दीजिए। इस सामान के एक बॉक्स में कितने पीस आते हैं, इसकी पक्की जानकारी मेरे पास नहीं है।",
         "மொத்தம் எத்தனை தனிப் பேக்குகள் வேண்டும்? ஒரு பெட்டியில் எத்தனை பேக் என்று உறுதியான தகவல் இல்லை.",
     ),
     "too_many": (
-        "Your distributor has {available} units of {product}. How many would you like within that limit?",
-        "आपके डिस्ट्रीब्यूटर के पास {product} के {available} पैक हैं। इनमें से कितने चाहिए?",
-        "உங்கள் விநியோகஸ்தரிடம் {product} மொத்தம் {available} பேக் உள்ளது. இதில் எத்தனை வேண்டும்?",
+        "I’m sorry, your distributor has only {available} {unit} of {product} right now. Shall I put down {available}, or would you like a smaller number?",
+        "माफ़ कीजिए, डिस्ट्रीब्यूटर के पास अभी {product} के सिर्फ़ {available} {unit} हैं। क्या {available} लिख दूँ, या कोई कम संख्या बताएँगे?",
+        "மன்னிக்கவும், உங்கள் விநியோகஸ்தரிடம் {product} {available} {unit} மட்டுமே உள்ளது. {available} குறிக்கட்டுமா, அல்லது குறைவான எண்ணிக்கை வேண்டுமா?",
     ),
     "stock_changed": (
-        "Stock changed while we were talking, so I removed these lines. Current units available: {items}.",
-        "बात करते समय स्टॉक बदल गया, इसलिए ये लाइनें हटा दी हैं। अभी उपलब्ध पैक हैं। {items}।",
-        "பேசிக்கொண்டிருந்தபோது இருப்பு மாறியதால் சில பொருட்களை நீக்கினேன். தற்போதைய இருப்பு {items}.",
+        "I’m sorry, the stock changed while we were talking, so I’ve removed these items. Currently available: {items}.",
+        "माफ़ कीजिए, बात करते समय स्टॉक बदल गया, इसलिए ये सामान हटाने पड़े। अभी उपलब्ध हैं: {items}।",
+        "மன்னிக்கவும், பேசிக்கொண்டிருந்தபோது இருப்பு மாறியதால் சில பொருட்களை நீக்கினேன். தற்போதைய இருப்பு {items}.",
     ),
     "out": (
-        "{product} is currently out of stock with your distributor.",
-        "अभी आपके डिस्ट्रीब्यूटर के पास {product} स्टॉक में नहीं है।",
-        "உங்கள் விநியோகஸ்தரிடம் தற்போது {product} இருப்பு இல்லை.",
+        "I’m sorry, {product} is out of stock with your distributor right now.",
+        "माफ़ कीजिए, अभी आपके डिस्ट्रीब्यूटर के पास {product} स्टॉक में नहीं है।",
+        "மன்னிக்கவும், உங்கள் விநியோகஸ்தரிடம் தற்போது {product} இருப்பு இல்லை.",
     ),
     "alternative": (
-        "Would {product} at {price} rupees per pack work for you?",
-        "क्या {product}, {price} रुपये प्रति पैक में आपके काम आएगा?",
+        "Would {product} at {price} rupees each work for you instead?",
+        "क्या इसकी जगह {product}, {price} रुपये प्रति पैक, आपके काम आएगा?",
         "{product} ஒரு பேக் {price} ரூபாய். அது உங்களுக்கு சரியாக இருக்குமா?",
     ),
     "no_larger": (
-        "Your distributor has no larger pack of this product in stock. Would you like to continue with the current pack?",
-        "आपके डिस्ट्रीब्यूटर के पास इसका बड़ा पैक उपलब्ध नहीं है। क्या इसी पैक में आगे बढ़ें?",
+        "I’m sorry, your distributor doesn’t have a larger pack of this in stock. Shall we continue with the current pack?",
+        "माफ़ कीजिए, डिस्ट्रीब्यूटर के पास इसका बड़ा पैक अभी नहीं है। क्या इसी पैक के साथ आगे बढ़ें?",
         "இந்தப் பொருளின் பெரிய பேக் இருப்பில் இல்லை. தற்போதைய பேக் போதுமா?",
     ),
     "price": (
-        "{product} is {price} rupees per sellable unit at distributor billing price. The printed MRP is {mrp} rupees. Your distributor has {available} units.",
-        "{product} का डिस्ट्रीब्यूटर बिलिंग रेट {price} रुपये प्रति पैक है। छपा MRP {mrp} रुपये है। अभी {available} पैक उपलब्ध हैं।",
-        "{product} விநியோகஸ்தர் விலை ஒரு பேக்குக்கு {price} ரூபாய். அச்சிடப்பட்ட MRP {mrp} ரூபாய். {available} பேக் இருப்பில் உள்ளது.",
+        "{product} is {price} rupees each at the distributor billing price, and the printed MRP is {mrp} rupees. Your distributor has {available} in stock. Would you like to add some to your order?",
+        "{product} का डिस्ट्रीब्यूटर बिलिंग रेट {price} रुपये प्रति पीस है, और छपा हुआ MRP {mrp} रुपये है। अभी {available} पीस उपलब्ध हैं। क्या इसे ऑर्डर में जोड़ दूँ?",
+        "{product} விநியோகஸ்தர் விலை ஒரு பேக்குக்கு {price} ரூபாய். அச்சிடப்பட்ட MRP {mrp} ரூபாய். {available} பேக் இருப்பில் உள்ளது. ஆர்டரில் சேர்க்கட்டுமா?",
+    ),
+    "price_options": (
+        "Here are the billing prices: {items}. Which pack would you like?",
+        "जी, बिलिंग रेट इस तरह हैं: {items}। आपको कौन सा पैक चाहिए?",
+        "விநியோகஸ்தர் விலைகள்: {items}. எந்தப் பேக் வேண்டும்?",
+    ),
+    "price_item": (
+        "{product}, {price} rupees",
+        "{product} {price} रुपये",
+        "{product} {price} ரூபாய்",
     ),
     "catalogue": (
-        "{product} is in the catalogue as {unit}. Your distributor currently has {available} units. What quantity works for you?",
-        "{product} कैटलॉग में {unit} में है। आपके डिस्ट्रीब्यूटर के पास अभी {available} हैं। कितने चाहिए?",
-        "{product} பட்டியலில் {unit} என உள்ளது. உங்கள் விநியோகஸ்தரிடம் {available} பேக் உள்ளது. எத்தனை வேண்டும்?",
+        "Yes, {product} is available. Your distributor has {available} {unit} in stock. How many would you like?",
+        "जी, {product} उपलब्ध है। डिस्ट्रीब्यूटर के पास अभी {available} {unit} हैं। आपको कितने चाहिए?",
+        "ஆம், {product} இருப்பில் உள்ளது. உங்கள் விநியோகஸ்தரிடம் {available} {unit} உள்ளது. எத்தனை வேண்டும்?",
+    ),
+    "availability_options": (
+        "Your distributor currently has {items}. Which pack would you like?",
+        "जी, डिस्ट्रीब्यूटर के पास अभी {items} हैं। आपको कौन सा पैक चाहिए?",
+        "ஆம், உங்கள் விநியோகஸ்தரிடம் {items} உள்ளது. எந்தப் பேக் வேண்டும்?",
+    ),
+    "availability_item": (
+        "{available} of {product}",
+        "{product} के {available} {unit}",
+        "{product} {available} {unit}",
+    ),
+    "availability_out": (
+        "no {product} right now",
+        "{product} स्टॉक में नहीं है",
+        "{product} இருப்பில் இல்லை",
+    ),
+    "product_info": (
+        "{name} is a Marico {category} product. {details}.",
+        "{name} Marico का {category} का प्रोडक्ट है। {details}।",
+        "{name} Marico நிறுவனத்தின் {category} பொருள். {details}.",
+    ),
+    "browse_items": (
+        "Of course. Your distributor has items such as {items}. Which one would you like to know about?",
+        "जी ज़रूर, डिस्ट्रीब्यूटर के पास {items} जैसे सामान उपलब्ध हैं। किसके बारे में बताऊँ?",
+        "உங்கள் விநியோகஸ்தரிடம் {items} போன்ற பொருட்கள் உள்ளன. எதைப் பற்றி சொல்லலாம்?",
+    ),
+    "browse_oils": (
+        "Of course. The oils in stock include {items}. Which one shall I check for you?",
+        "जी ज़रूर, तेल में {items} स्टॉक में हैं। इनमें से किसका पैक देखूँ?",
+        "எண்ணெய் வகைகளில் {items} ஆகியவை இருப்பில் உள்ளன. எதைப் பார்க்கலாம்?",
+    ),
+    "browse_empty": (
+        "I’m sorry, I couldn’t find anything in stock for that. Is there another product I can check for you?",
+        "माफ़ कीजिए, उस तरह का सामान अभी स्टॉक में नहीं मिला। क्या कोई दूसरा सामान देखूँ?",
+        "அந்த வகையில் இப்போது இருப்பு கிடைக்கவில்லை. வேறு பொருள் பார்க்கலாமா?",
+    ),
+    "browse_no_more": (
+        "You’ve already chosen the products I found in that range. Shall I check another category for you?",
+        "इस श्रेणी के उपलब्ध सामान आपके ऑर्डर में पहले से हैं। क्या कोई दूसरी श्रेणी देखूँ?",
+        "அந்த வகையில் கிடைத்த பொருட்கள் உங்கள் ஆர்டரில் உள்ளன. வேறு வகையைப் பார்க்கலாமா?",
+    ),
+    "stock_coverage": (
+        "I’m sorry, I can only check Marico products here. Your distributor can tell you about other brands. Is there a Marico product I can check for you?",
+        "माफ़ कीजिए, मैं यहाँ सिर्फ़ Marico का स्टॉक देख सकता हूँ। दूसरी कंपनियों के बारे में आपके डिस्ट्रीब्यूटर बता पाएँगे। क्या Marico का कोई सामान देखूँ?",
+        "மன்னிக்கவும், இங்கே Marico இருப்பை மட்டுமே பார்க்க முடியும். மற்ற நிறுவனங்களைப் பற்றி உங்கள் விநியோகஸ்தர் சொல்வார். Marico பொருள் ஏதாவது பார்க்கலாமா?",
+    ),
+    "who_am_i": (
+        "I’m Marico’s automated order assistant. I’m calling to help you reorder from your distributor’s stock.",
+        "जी, मैं Marico का ऑटोमेटेड ऑर्डर सहायक हूँ। आपके डिस्ट्रीब्यूटर के स्टॉक से ऑर्डर लेने में आपकी मदद के लिए कॉल किया है।",
+        "நான் Marico நிறுவனத்தின் தானியங்கி ஆர்டர் உதவியாளர். உங்கள் விநியோகஸ்தரின் இருப்பிலிருந்து ஆர்டர் செய்ய உதவ அழைத்தேன்.",
+    ),
+    "running_total": (
+        "So far your order comes to {total} rupees.",
+        "अभी तक आपके ऑर्डर का कुल {total} रुपये है।",
+        "இதுவரை உங்கள் ஆர்டர் மொத்தம் {total} ரூபாய்.",
+    ),
+    "draft_listing": (
+        "Yes, your order has {items}.",
+        "जी, आपके ऑर्डर में {items} हैं।",
+        "ஆம், உங்கள் ஆர்டரில் {items} உள்ளது.",
+    ),
+    "draft_missing": (
+        "Not yet, that item isn’t in your order. Would you like me to add it?",
+        "जी, वह सामान अभी ऑर्डर में नहीं जुड़ा है। क्या उसे जोड़ दूँ?",
+        "அந்தப் பொருள் இன்னும் ஆர்டரில் சேரவில்லை. சேர்க்கட்டுமா?",
+    ),
+    "draft_missing_short": (
+        "That item isn’t in your order yet.",
+        "वह सामान अभी ऑर्डर में नहीं जुड़ा है।",
+        "அந்தப் பொருள் இன்னும் ஆர்டரில் சேரவில்லை.",
+    ),
+    "add_question": (
+        "Would you like me to add {product} to your order?",
+        "क्या {product} आपके ऑर्डर में जोड़ दूँ?",
+        "{product} உங்கள் ஆர்டரில் சேர்க்கட்டுமா?",
+    ),
+    "add_any": (
+        "Would you like to order one of these packs?",
+        "क्या इनमें से कोई पैक ऑर्डर में जोड़ दूँ?",
+        "இவற்றில் ஏதாவது பேக்கை ஆர்டரில் சேர்க்கட்டுமா?",
+    ),
+    "pack_price": (
+        "the {pack} pack is {price} rupees",
+        "{pack} का पैक {price} रुपये का है",
+        "{pack} பேக் {price} ரூபாய்",
+    ),
+    "not_in_stock": (
+        "but it is out of stock right now",
+        "पर अभी स्टॉक में नहीं है",
+        "ஆனால் இப்போது இருப்பில் இல்லை",
+    ),
+    "anything_else": (
+        "Would you like anything else, or shall I read your order back?",
+        "क्या कुछ और चाहिए, या मैं आपका ऑर्डर पढ़कर सुना दूँ?",
+        "வேறு ஏதாவது வேண்டுமா, அல்லது உங்கள் ஆர்டரைப் படித்துக் காட்டட்டுமா?",
+    ),
+    "skip_line": (
+        "No problem, I won’t add {product}.",
+        "ठीक है जी, {product} नहीं जोड़ रहा।",
+        "சரி, {product} சேர்க்கவில்லை.",
+    ),
+    "skip_offer": (
+        "No problem, I’ll leave that out.",
+        "जी, कोई बात नहीं, उसे छोड़ देते हैं।",
+        "சரி, அதைத் தவிர்த்துவிடலாம்.",
     ),
     "prior": (
-        "Last time you took {last} of {product}. Based on that order, would {quantity} work for you this time?",
-        "पिछली बार आपने {product} के {last} लिए थे। क्या इस बार {quantity} ठीक रहेंगे?",
+        "Last time you took {last} {unit} of {product}. Would {quantity} work for you this time?",
+        "पिछली बार आपने {product} के {last} {unit} लिए थे। क्या इस बार भी {quantity} भेज दूँ?",
         "கடந்த முறை {product} {last} வாங்கினீர்கள். இப்போது {quantity} போதுமா?",
     ),
+    "prior_limited": (
+        "Last time you took {last} {unit} of {product}. Your distributor has {quantity} right now. Would {quantity} work for you?",
+        "पिछली बार आपने {product} के {last} {unit} लिए थे। अभी डिस्ट्रीब्यूटर के पास {quantity} ही हैं। क्या {quantity} भेज दूँ?",
+        "கடந்த முறை {product} {last} வாங்கினீர்கள். இப்போது {quantity} மட்டுமே இருப்பில் உள்ளது. {quantity} போதுமா?",
+    ),
     "no_recommendation": (
-        "I can look up a specific product. What pack are you looking for?",
-        "मैं कोई ख़ास उत्पाद देख सकता हूँ। कौन सा पैक ढूँढ रहे हैं?",
+        "I can look up any product for you. Which product or pack are you looking for?",
+        "मैं आपके लिए कोई भी सामान देख सकता हूँ। बताइए, कौन सा सामान या पैक चाहिए?",
         "நீங்கள் கேட்கும் பொருளைப் பார்க்க முடியும். எந்தப் பேக் தேவை?",
     ),
     "trial": (
-        "Would you like to try {quantity} of {product} at {price} rupees each?",
-        "क्या {product} के {quantity} पैक ट्रायल के लिए लेना चाहेंगे? बिलिंग रेट {price} रुपये प्रति पैक है।",
+        "Would you also like to try {quantity} of {product} at {price} rupees each?",
+        "क्या आप ट्रायल के लिए {product} के {quantity} पैक भी लेना चाहेंगे? इसका बिलिंग रेट {price} रुपये प्रति पैक है।",
         "{product} {quantity} பேக் முயற்சி செய்ய விரும்புகிறீர்களா? ஒரு பேக் {price} ரூபாய்.",
     ),
     "line": (
@@ -235,28 +439,41 @@ MESSAGES = {
         "{product} {quantity} {unit}",
     ),
     "readback": (
-        "Here’s your order. {lines}. Total at distributor billing price is {total} rupees. Should I place the order?",
-        "आपका ऑर्डर है। {lines}। डिस्ट्रीब्यूटर बिलिंग रेट पर कुल {total} रुपये हैं। क्या मैं ऑर्डर लगा दूँ?",
+        "Let me read your order back. {lines}. The total at distributor billing price is {total} rupees. Should I place the order?",
+        "एक बार आपका ऑर्डर पढ़ देता हूँ। {lines}। डिस्ट्रीब्यूटर के बिलिंग रेट पर कुल {total} रुपये हैं। क्या मैं ऑर्डर लगा दूँ?",
         "உங்கள் ஆர்டர். {lines}. விநியோகஸ்தர் விலையில் மொத்தம் {total} ரூபாய். ஆர்டர் செய்யலாமா?",
     ),
     "empty": (
-        "The basket is empty. What would you like to order?",
-        "अभी कोई सामान नहीं है। क्या ऑर्डर करना चाहेंगे?",
+        "Your order is empty right now. What would you like to order?",
+        "अभी आपके ऑर्डर में कोई सामान नहीं है। आप क्या मँगवाना चाहेंगे?",
         "ஆர்டர் பட்டியல் காலியாக உள்ளது. என்ன வாங்க விரும்புகிறீர்கள்?",
     ),
     "confirmed": (
-        "Thanks. Your order for {total} rupees has been captured.",
-        "धन्यवाद। आपका {total} रुपये का ऑर्डर दर्ज हो गया है।",
-        "நன்றி. {total} ரூபாய்க்கான உங்கள் ஆர்டர் பதிவு செய்யப்பட்டுள்ளது.",
+        "Thank you! Your order for {total} rupees has been confirmed. Have a good day.",
+        "धन्यवाद जी! आपका {total} रुपये का ऑर्डर दर्ज हो गया है। आपका दिन शुभ हो।",
+        "நன்றி! {total} ரூபாய்க்கான உங்கள் ஆர்டர் பதிவு செய்யப்பட்டுள்ளது.",
     ),
 }
 
 UNIT_NAMES = {
     "piece": ("pieces", "पीस", "பீஸ்"),
     "sachet": ("sachets", "सैशे", "சாசே"),
-    "1-litre pack": ("one-litre packs", "एक लीटर के पैक", "ஒரு லிட்டர் பேக்"),
-    "5-litre pack": ("five-litre packs", "पाँच लीटर के पैक", "ஐந்து லிட்டர் பேக்"),
 }
+CATEGORY_NAMES = {
+    "coconut oil": ("coconut oil", "नारियल तेल", "தேங்காய் எண்ணெய்"),
+    "edible oil": ("edible oil", "खाने के तेल", "சமையல் எண்ணெய்"),
+    "foods": ("foods", "खाद्य", "உணவு"),
+    "personal care": ("personal care", "पर्सनल केयर", "தனிநபர் பராமரிப்பு"),
+}
+OR_WORDS = {"en-IN": " or ", "hi-IN": " या ", "ta-IN": " அல்லது "}
+AND_WORDS = {"en-IN": " and ", "hi-IN": " और ", "ta-IN": " மற்றும் "}
+
+
+def join_all(locale, phrases):
+    phrases = list(phrases)
+    if len(phrases) < 2:
+        return "".join(phrases)
+    return ", ".join(phrases[:-1]) + AND_WORDS[locale] + phrases[-1]
 INDEX = {"en-IN": 0, "hi-IN": 1, "ta-IN": 2}
 PACK_LABELS = {
     "hi-IN": {"ml": "मिलीलीटर", "litre": "लीटर", "g": "ग्राम", "kg": "किलो"},
@@ -268,16 +485,38 @@ def say(locale, key, **fields):
     return MESSAGES[key][INDEX[locale]].format(**fields)
 
 
+def spoken_pack(locale, product):
+    size, unit = product.pack.split()
+    return f"{size} {PACK_LABELS.get(locale, {}).get(unit, unit)}"
+
+
 def spoken_product(locale, product, *, with_pack=True):
     if not with_pack:
         return product.name
-    size, unit = product.pack.split()
-    unit = PACK_LABELS.get(locale, {}).get(unit, unit)
-    return f"{product.name} {size} {unit}"
+    return f"{product.name} {spoken_pack(locale, product)}"
 
 
 def spoken_unit(locale, product):
     return UNIT_NAMES.get(product.unit, ("packs", "पैक", "பேக்"))[INDEX[locale]]
+
+
+def spoken_category(locale, product):
+    names = CATEGORY_NAMES.get(product.category.casefold())
+    return names[INDEX[locale]] if names else product.category
+
+
+def choice_list(locale, products):
+    """Name packs compactly: 'Saffola Gold 1 litre or 5 litre' instead of repeating the product name."""
+    groups = {}
+    for product in products:
+        groups.setdefault(product.name, []).append(spoken_pack(locale, product))
+    if len(groups) == 1:
+        (name, packs), = groups.items()
+        return f"{name} {packs[0]}" if len(packs) == 1 else f"{name} {', '.join(packs[:-1])}{OR_WORDS[locale]}{packs[-1]}"
+    phrases = [f"{name} {', '.join(packs)}" for name, packs in groups.items()]
+    if len(phrases) == 2:
+        return OR_WORDS[locale].join(phrases)
+    return "; ".join(phrases[:-1]) + ";" + OR_WORDS[locale] + phrases[-1]
 
 
 def pretty_invoice(catalogue, basket, locale):
@@ -287,4 +526,4 @@ def pretty_invoice(catalogue, basket, locale):
         for sku, qty in basket.items()
     ]
     total = sum(catalogue.products[sku].price * qty for sku, qty in basket.items())
-    return say(locale, "readback", lines=". ".join(phrases), total=rupees(total))
+    return say(locale, "readback", lines=join_all(locale, phrases), total=rupees(total))
