@@ -243,18 +243,19 @@ class CampaignTests(unittest.TestCase):
             self.confirmed_count(0)
         self.assertEqual(call.checkout()["order_value_inr"], 1760)
 
-    def test_mixed_resolution_preserves_the_entire_previous_basket(self):
+    def test_mixed_resolution_applies_clear_lines_and_asks_about_the_rest(self):
+        # Clear lines are kept, the ambiguous one is asked about with its quantity remembered, and queued
+        # lines follow. Nothing is ordered before a fresh read-back.
         call = self.call()
         call.say("Please send 5 Parachute 500 ml")
         call.say("No thanks")
-        self.assertIn("one product", call.say(
-            "Please send 10 Parachute 500 ml and 5 Saffola Gold and 5 Livon Serum 50 ml"
-        ))
-        self.assertEqual(call.basket, {"P001": 5})
-        call.say("What is the price of Saffola Gold?")
-        call.say("1 litre")
-        call.say("Read it back")
+        reply = call.say("Please send 10 Parachute 500 ml and 5 Saffola Gold and 5 Livon Serum 50 ml")
+        self.assertIn("Saffola Gold 1 litre or 5 litre", reply)
+        self.assertEqual(call.basket, {"P001": 10})
         self.assertIsNone(call.call["readback"])
+        call.say("1 litre")
+        self.assertEqual(call.basket, {"P001": 10, "P006": 5, "P013": 5})
+        self.assertIsNotNone(call.call["readback"])
         self.confirmed_count(0)
 
     def test_unnamed_correction_with_two_lines_asks_which_item(self):

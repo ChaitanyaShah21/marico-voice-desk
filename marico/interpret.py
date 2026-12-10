@@ -88,9 +88,36 @@ def is_affirmation(text):
     return bool(words) and bool(set(words) & (STRONG_AFFIRM | SOFT_ONLY))
 
 
+CONFIRM_ORDER = (
+    "order laga do", "order laga dijiye", "order lagao", "order lagaiye", "order lagane", "order laga",
+    "order place", "place the order", "place my order", "place it", "confirm the order", "confirm my order",
+    "confirm kar do", "confirm kar dijiye", "order confirm", "order kar do", "order kar dijiye", "book kar do",
+    "pakka kar do", "go ahead and place", "ऑर्डर लगा", "order लगा", "ऑर्डर लगाने", "order लगाने", "ऑर्डर कर दीजिए",
+    "ऑर्डर कर दो", "order कर दो", "order कर दीजिए", "कन्फर्म कर", "confirm कर", "पक्का कर दो", "पक्का कर दीजिए",
+    "बुक कर दो", "लगा दीजिए", "लगा दो", "laga dijiye",
+)
+CONFIRM_BLOCK = (
+    "mat", "मत", "don't", "do not", "not yet", "abhi nahi", "अभी नहीं", "ruko", "रुको", "रुकिए", "wait", "hold",
+    "cancel", "कैंसल", "baad mein", "बाद में", "nahi lagana", "नहीं लगाना", "if", "agar", "अगर", "before", "पहले",
+)
+SAID = ("bola", "बोला", "kaha", "कहा", "said", "told")
+
+
+# Words that set a spoken number aside: "2 से कुछ नहीं होगा", "50 ज्यादा बोल दिया", "not 20".
+SET_ASIDE = ("नहीं", "nahi", "nahin", "ज़्यादा", "ज्यादा", "zyada", "jyada", "कम", "kam", "galat", "गलत", "wrong",
+             "too", "से", "se", "not", "no", "instead", "बोल दिया", "bol diya", "mistake", "गलती", "galti")
+
+
+def explicit_confirmation(text, question=False):
+    """"मैंने कहा जी order लगा दीजिए" is an instruction to place the order, even with extra words around it."""
+    if not any_phrase(text, CONFIRM_ORDER) or any_phrase(text, CONFIRM_BLOCK) or re.search(r"\d", text):
+        return False
+    return not question or any_phrase(text, SAID)
+
+
 def is_order_confirmation(text):
     """Placing an order needs a clear yes or an explicit instruction, not a soft 'ok' or 'correct'."""
-    if text in ORDER_CONFIRMATIONS:
+    if text in ORDER_CONFIRMATIONS or text in {"ji", "jee", "जी", "ji ji", "जी जी"} or explicit_confirmation(text):
         return True
     words = affirmation_words(text)
     return bool(words) and bool(set(words) & STRONG_AFFIRM)
@@ -115,7 +142,8 @@ SELF_HANDLER = re.compile(
 OPENING_HESITATION = ("no", "not", "don't", "नहीं", "नही", "nahi", "nahin", "मत", "mat", "maybe", "शायद", "shayad", "இல்லை")
 HINDI_INVITATION = re.compile(r"(?:(?:हाँ|हां|हा|जी|haan|han|ha|ji|आप|aap) )*(?:बोलिए|बोलिये|बोलो|बताइए|बताइये|कहिए|कहिये|खाइए|boliye|bolie|bolo|bataiye|kahiye|kahie)(?: (?:कहिए|कहिये|बोलिए|बोलिये|kahiye|boliye))*")
 PERMISSION_ONLY = {
-    "go ahead", "please go ahead", "yes go ahead", "go ahead please", "go on", "please go on", "yes now is fine", "now is fine", "हाँ अभी बात कर सकते हैं",
+    "go ahead", "please go ahead", "yes go ahead", "go ahead please", "go on", "please go on", "say it", "please say it",
+    "tell me", "please tell me", "yes tell me", "speak", "yes say it", "yes now is fine", "now is fine", "हाँ अभी बात कर सकते हैं",
     "हां अभी बात कर सकते हैं", "हा अभी बात कर सकते हैं", "ஆமாம் இப்போது பேசலாம்",
 }
 ACKNOWLEDGEMENT = {"okay", "ok", "alright", "theek hai", "thik hai", "ठीक है", "சரி"}
@@ -502,6 +530,19 @@ def quantities(utterance, known_sizes):
     ):
         return matches[0], "pack", ()
     alternatives = tuple(dict.fromkeys(value for value in matches if value is not None and value > 0))
+    if len(alternatives) > 1:
+        # "2 से कुछ नहीं होगा, 10 piece कर दो" or "25 piece कर दो, 50 ज्यादा बोल दिया": one clause gives the instruction.
+        clauses = [clause for clause in re.split(r"[,.।;!?]+|\s+(?:but|lekin|लेकिन|par|पर)\s+", utterance) if clause.strip()]
+        instructed, unexplained = [], False
+        for clause in clauses:
+            folded = alias_text(clause)
+            values = {parse_number(m.group()) for m in NUMBER_RE.finditer(VERB_DO.sub(" ", SIZE_RE.sub(" ", folded)))} - {None}
+            if values and any_phrase(folded, ORDER_ACTIONS + CORRECTION) and not any_phrase(folded, NEGATED_COUNT):
+                instructed.append(values)
+            elif values and not any_phrase(folded, SET_ASIDE):
+                unexplained = True
+        if len(instructed) == 1 and len(instructed[0]) == 1 and not unexplained:
+            return next(iter(instructed[0])), "pack", ()
     return None, "unclear" if matches else "pack", alternatives
 
 
@@ -536,6 +577,7 @@ FILLER = set(normalize("""
     please just only said i told you already ok okay sir madam so then right yes the a an put it down add make of
     for me my order pieces piece pack packs packet packets bottle bottles units unit that this same number
     wale wala chalo chalega chal se kaam jayega jaega ho hoga or ya या चलो चलेगा चल से काम जाएगा होगा वाले
+    कुछ नहीं होगी ज़्यादा ज्यादा कम बहुत दिया गलत kuch hogi zyada jyada kam bahut diya galat wrong too many much
 """).split())
 
 
@@ -745,8 +787,11 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
         if state["phase"] == "permission":
             return turn("permission_granted")
         return turn("continue" if state["phase"] == "shop" else "unclear")
+    short_ji = text in {"ji", "jee", "gee", "जी", "ji ji", "जी जी", "जी जी हाँ"}
     affirmation = text in AFFIRM or is_affirmation(text) or (
-        state["phase"] in {"verify", "permission"} and text in {"ji", "jee", "gee", "जी", "ji ji", "जी जी", "जी जी हाँ"})
+        short_ji and (state["phase"] in {"verify", "permission"} or bool(state["summary"])))
+    if state["phase"] == "shop" and state["basket"] and explicit_confirmation(text, question):
+        return turn("affirm")
     if affirmation and question:
         return turn("summary" if state["phase"] == "shop" and state["basket"] else "unclear")
     if affirmation or (state["phase"] in {"verify", "permission", "shop"} and text in ACKNOWLEDGEMENT):
@@ -819,6 +864,18 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
                 return turn("edit", tuple(Edit(sku, value) for sku in state["basket"]))
 
     parts = [part.strip() for part in re.split(r",\s*also\s+|\s+(?:and|aur|और|மேலும்|also)\s+|;+", utterance, flags=re.I) if part.strip()]
+    listed = [part.strip(" .।") for part in re.split(r",\s*|\s+(?:and|aur|और|மேலும்|also)\s+|;+", utterance, flags=re.I)]
+    listed = [part for part in listed if part]
+    if len(listed) > len(parts) and all(match_products(catalogue, part)[1] for part in listed):
+        # "Aloe Vera 50 piece, Jasmine 50 piece, Coconut Oil 25 piece" lists one line per comma.
+        parts = listed
+    if len(parts) > 1:
+        # Drop a restarted fragment ("Parachute Advance Aloe, ... Aloe Vera 50 piece") that names the same product.
+        counted = [set(p.sku for p in match_products(catalogue, part)[0]) for part in parts
+                   if quantities(part, {product.pack for product in catalogue.products.values()})[0] is not None]
+        parts = [part for part in parts if quantities(part, {product.pack for product in catalogue.products.values()})[0]
+                 is not None or not any(set(p.sku for p in match_products(catalogue, part)[0]) >= seen and seen
+                                        for seen in counted)]
     if len(parts) > 8:
         return turn("unclear")
     if state["phase"] in {"permission", "shop"} and not any_phrase(text, PRICE + STOCK_QUESTION):

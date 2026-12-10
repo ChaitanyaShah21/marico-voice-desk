@@ -270,6 +270,77 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(call.call["outcome"], "escalated")
         self.assertEqual(call.call["tasks"][0]["kind"], "human")
 
+    def heard_readback(self, tag="main", rid="R003"):
+        app = create_app(database=self.temp / f"{self._testMethodName}-{tag}.sqlite3")
+        call = CallHarness(app.test_client(), rid)
+        call.say("Parachute 500 ml के 10 भेज दो")
+        call.say("नहीं रहने दो")
+        self.assertIsNotNone(call.call["readback"])
+        self.assertEqual(call.acknowledge().status_code, 200)
+        return call
+
+    def test_ji_after_a_heard_readback_places_the_order(self):
+        call = self.heard_readback()
+        call.say("जी।")
+        self.assertEqual(call.call["order"]["order_value_inr"], 1760)
+
+    def test_confirmation_inside_a_longer_sentence(self):
+        for index, sentence in enumerate(("मैंने कुछ सामान नहीं बोला, मैंने कहा जी order लगा दीजिए।",
+                                          "मैंने order लगाने को ही बोला ना?")):
+            with self.subTest(sentence=sentence):
+                call = self.heard_readback(str(index))
+                call.say(sentence)
+                self.assertIsNotNone(call.call["order"])
+
+    def test_negated_or_conditional_placement_never_confirms(self):
+        for index, sentence in enumerate(("order अभी मत लगाओ", "ruko, order baad mein laga dena",
+                                          "agar kal tak aaye to order laga do")):
+            with self.subTest(sentence=sentence):
+                call = self.heard_readback(str(index))
+                call.say(sentence)
+                self.assertIsNone(call.call["order"])
+
+    def test_unclear_reply_after_readback_gets_a_short_yes_no_question(self):
+        call = self.heard_readback()
+        reply = call.say("हम्म।")
+        self.assertIn("हाँ या नहीं", reply)
+        self.assertNotIn("Parachute", reply)
+        call.say("हाँ")
+        self.assertEqual(call.call["order"]["order_value_inr"], 1760)
+
+    def test_three_items_in_one_sentence_keep_every_line(self):
+        call = self.call()
+        stock = call.say("200 ml Parachute Advance Aloe Vera 50 piece और Parachute Advance Jasmine भी 50 piece "
+                         "और Parachute Coconut Oil 25 piece.")
+        self.assertIn("38", stock)
+        pack = call.say("38 लिख दो।")
+        self.assertEqual(call.basket, {"P005": 38, "P004": 50})
+        self.assertIn("Parachute Coconut Oil 500 मिलीलीटर, 200 मिलीलीटर या 1 लीटर", pack)
+        call.say("200 ml")
+        self.assertEqual(call.basket, {"P005": 38, "P004": 50, "P002": 25})
+
+    def test_comma_separated_items(self):
+        call = self.call()
+        call.say("Parachute Advance Aloe, Parachute Advance Aloe Vera 30 piece, Parachute Advance Jasmine 50 piece, "
+                 "Parachute Coconut Oil 200 ml 25 piece.")
+        self.assertEqual(call.basket, {"P005": 30, "P004": 50, "P002": 25})
+
+    def test_self_correction_keeps_the_instructed_number(self):
+        call = self.call()
+        call.say("Parachute 500 ml के 10 भेज दो")
+        call.say("2 से कुछ नहीं होगा, 10 piece कर दो।")
+        self.assertEqual(call.basket, {"P001": 10, "P013": 10})
+        call.say("Parachute coconut oil 25 piece कर दो, 10 कम बोल दिया मैंने।")
+        self.assertEqual(call.basket, {"P001": 25, "P013": 10})
+        listed = self.call("R087").say("Parachute 500 ml I want 50 pieces, 15 pieces, 15")
+        self.assertIn("50, 15", listed)
+
+    def test_say_it_is_a_misheard_go_ahead(self):
+        call = self.call(shop=False)
+        call.say("Ji haan.")
+        call.say("Say it.")
+        self.assertEqual(call.call["phase"], "shop")
+
     def test_retailer_transcript_with_two_parachute_variants(self):
         # Replays the reported Friends Provisions call end to end.
         call = self.call(shop=False)

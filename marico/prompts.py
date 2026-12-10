@@ -268,6 +268,11 @@ MESSAGES = {
         "जी, {product} के {quantity} पीस ऑर्डर में जोड़ दिए हैं।",
         "{product} {quantity} பீஸ் ஆர்டரில் சேர்த்துவிட்டேன்.",
     ),
+    "lines_added": (
+        "I’ve added {items}.",
+        "जी, {items} ऑर्डर में जोड़ दिए हैं।",
+        "{items} ஆர்டரில் சேர்த்துவிட்டேன்.",
+    ),
     "line_kept": (
         "Yes, I have {quantity} of {product} in your order.",
         "जी, {product} के {quantity} पीस ऑर्डर में लिख लिए हैं।",
@@ -492,6 +497,11 @@ MESSAGES = {
         "Let me read your order back. {lines}. The total at distributor billing price is {total} rupees. Should I place the order?",
         "एक बार आपका ऑर्डर पढ़ देता हूँ। {lines}। डिस्ट्रीब्यूटर के बिलिंग रेट पर कुल {total} रुपये हैं। क्या मैं ऑर्डर लगा दूँ?",
         "உங்கள் ஆர்டர். {lines}. விநியோகஸ்தர் விலையில் மொத்தம் {total} ரூபாய். ஆர்டர் செய்யலாமா?",
+    ),
+    "confirm_ask": (
+        "Sorry, could you say that again? Shall I place the order I just read out? Please say yes or no.",
+        "माफ़ कीजिए, बस पक्का कर लूँ, क्या अभी बताया हुआ ऑर्डर लगा दूँ? कृपया हाँ या नहीं बोलिए।",
+        "மன்னிக்கவும், இப்போது படித்த ஆர்டரை செய்யலாமா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
     ),
     "empty": (
         "Your order is empty right now. What would you like to order?",
