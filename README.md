@@ -46,7 +46,7 @@ The agent speaks politely and ends every reply with one clear question, so the r
 - **No silent loss:** a bare “नहीं” mid-order answers the last question (skip that line, or hold the read-back). It never ends the call or clears the basket. Only a “no” with nothing in progress ends the call.
 - **Natural confirmation:** “हाँ order लगा दो”, “बिल्कुल लगा दीजिए” or “yes, go ahead” after a heard read-back places the order. A soft “ok” or “correct” does not.
 
-With Sarvam configured, the model can also classify unfamiliar wording for these questions. Its output is limited to question intents and copied product words. It cannot add, change, remove or confirm an order line.
+Rules handle common replies instantly. When they cannot place a reply, Sarvam’s language model reads it **together with the agent’s last question** and knows that speech recognition mishears short Hindi words. “Ji” after “do you handle orders?” is yes. “Muche” after “whom should I speak to?” is मुझसे (me). “uske 25 rakh lena bhaiya” after “how many?” is 25. Each model label must cite words the retailer actually said, and a count must appear in the reply. The model can answer questions, verify the contact and supply a count for the product under discussion. It cannot pick a product, remove a line or confirm an order. Before giving up on a noisy opening, the agent asks one plain yes-or-no question.
 
 ### Interface
 

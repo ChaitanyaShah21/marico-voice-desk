@@ -117,7 +117,7 @@ class LocalVoice:
         return transcript, TO_LOCALE.get(info.language, current_locale)
 
     @staticmethod
-    def interpret(text, state, catalogue, speech_locale):
+    def interpret(text, state, catalogue, speech_locale, last_prompt=""):
         return rule_turn(text, state, catalogue, speech_locale=speech_locale)
 
 

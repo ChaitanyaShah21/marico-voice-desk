@@ -212,6 +212,8 @@ class Campaign:
                 raise Conflict("The call changed. Reload its latest state.")
             state = json.loads(call["state"])
             previous_reply = self.store.latest_reply(db, call_id) if source == "sarvam_audio" else None
+            # The interpreter needs the question the retailer is answering, not just their words.
+            last_prompt = (self.store.latest_reply(db, call_id) or {}).get("text", "")
 
         # Provider I/O occurs before the write lock. A version check below protects against races.
         voice = self.voices.get(state["mode"])
@@ -229,7 +231,7 @@ class Campaign:
             turn = rule_turn("" if low_confidence else text, state, self.catalogue, speech_locale=speech_locale)
             replay = interrupted and not can_interrupt(turn, text, state)
         elif voice:
-            turn = voice.interpret(text, state, self.catalogue, speech_locale)
+            turn = voice.interpret(text, state, self.catalogue, speech_locale, last_prompt=last_prompt)
         else:
             turn = rule_turn(text, state, self.catalogue, speech_locale=speech_locale)
         with self.store.write() as db:

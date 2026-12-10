@@ -2,7 +2,7 @@
 
 ## Automated evidence
 
-All 98 Flask and adapter tests passed on December 10, 2026. The suite runs against the original workbook and fresh temporary SQLite databases. The tests exercise all **19 supplied workbook scenarios** and targeted regressions, including ambiguous units and quantities, revised read-back, duplicate submission, competing stock commits, verified identity, immediate retry of ended rehearsals, no-answer retries, do-not-call and provider timeout recovery.
+All 100 Flask and adapter tests passed on December 10, 2026. The suite runs against the original workbook and fresh temporary SQLite databases. The tests exercise all **19 supplied workbook scenarios** and targeted regressions, including ambiguous units and quantities, revised read-back, duplicate submission, competing stock commits, verified identity, immediate retry of ended rehearsals, no-answer retries, do-not-call and provider timeout recovery.
 
 The interview-panel review added regressions for negated orders, mixed price questions, ambiguous multi-item edits, unnamed quantity corrections, refusals of substitutions and callbacks, and questions that sound like confirmation. It also checks stale-response recovery, a single attempt per callback appointment, separation of workbook snapshots, same-origin browser access, and confinement of model assistance to opening replies and catalogue questions.
 
@@ -38,6 +38,10 @@ A December 10 review replayed two retailer calls in which the agent repeated a p
 - **Bounded confusion.** The third unclear reply asks for one short sentence and the fourth offers a representative. The fifth records a human follow-up and ends politely. No reply repeats while the agent is confused.
 - **Ranges, demand and schemes.** Open-ended “what do you have?” gets a summary by range. Range questions list only that range. Demand questions rank in-stock products by monthly purchase value among shops on the same distributor. Discount, scheme and offer questions are answered honestly, because the workbook holds no scheme data.
 - **Opening and callbacks.** Romanised Hindi price, total, product and callback questions are handled, and so are natural identity replies such as “हाँ जी, मैं ही देखता हूँ”.
+
+**Context for the model.** A later rehearsal ended at the opening after “Ji.”, “Ji.” and a misrecognised “Muche” (मुझसे). The model had been shown the retailer’s words without the question they answered. It now receives the agent’s last prompt, guidance about common Hindi misrecognitions, and an evidence requirement. Rules accept a bare “जी” in the opening and self-references such as “मुझसे” or “मैं ही”. The agent asks one plain yes-or-no question before ending a noisy opening. The model can supply a count for the product under discussion only if that number appears in the reply.
+
+In a live check against the Sarvam conversation model, contextual labels were correct for nine opening and quantity replies. They included one natural identity reply, a “go ahead” reply and an informal count. A past purchase and a shelf count were not taken as orders. Model calls took about 0.3–0.7 seconds, with one at 1.6 seconds.
 
 The Friends Provisions transcript replays end to end to a ₹9,000 two-line order. A live run of six romanised Hindi questions against the Sarvam conversation model confirmed that it classified an identity question that the rules missed. It added no order lines.
 

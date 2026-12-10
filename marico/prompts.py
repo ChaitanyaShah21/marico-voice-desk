@@ -53,6 +53,16 @@ MESSAGES = {
         "क्या अभी स्टॉक के बारे में बात कर लें?",
         "சரக்கைப் பற்றி இப்போது பேசலாமா?",
     ),
+    "verify_last": (
+        "Sorry, the line isn’t very clear. If you handle orders for {store}, please just say yes.",
+        "माफ़ कीजिए, आवाज़ साफ़ नहीं आ रही। अगर आप {store} के ऑर्डर देखते हैं, तो बस ‘हाँ’ बोल दीजिए।",
+        "மன்னிக்கவும், குரல் தெளிவாக இல்லை. நீங்கள் {store} ஆர்டர்களைப் பார்த்தால், ‘ஆம்’ என்று மட்டும் சொல்லுங்கள்.",
+    ),
+    "permission_last": (
+        "Sorry, the line isn’t very clear. If you can talk now, please just say yes. Otherwise I’ll call back later.",
+        "माफ़ कीजिए, आवाज़ साफ़ नहीं आ रही। अगर अभी बात कर सकते हैं तो बस ‘हाँ’ बोल दीजिए, वरना मैं बाद में कॉल कर लूँगा।",
+        "மன்னிக்கவும், குரல் தெளிவாக இல்லை. இப்போது பேச முடிந்தால் ‘ஆம்’ என்று சொல்லுங்கள், இல்லையென்றால் பிறகு அழைக்கிறேன்.",
+    ),
     "opening_end": (
         "I’ll leave it here for now. Thank you for your time, and have a good day.",
         "ठीक है जी, मैं अभी कॉल यहीं रखता हूँ। आपके समय के लिए धन्यवाद।",

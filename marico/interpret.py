@@ -539,6 +539,23 @@ FILLER = set(normalize("""
 """).split())
 
 
+SELF_WORDS = set(normalize("""
+    मुझसे मुझ मुझे मैं मैंने मेरे हमसे हम mujhse mujhe mujse muche mujhi muj main mai mein mere humse hum
+    me myself i mine
+""").split())
+SELF_FILLER = set(normalize("""
+    से ही जी हाँ हां बात कीजिए करिए करो कर लीजिए बोलिए बोल रहा रही हूँ हूं हैं है
+    se hi ji haan han baat kijiye kariye karo kar lijiye boliye bol raha rahi hoon hun hai it s its that is
+    speaking talk to with please yes yeah
+""").split())
+
+
+def self_reference(text):
+    """"मुझसे", "Muche", "मैं ही", "me" answering "who handles orders?" mean the speaker."""
+    words = set(text.split())
+    return bool(words & SELF_WORDS) and words <= SELF_WORDS | SELF_FILLER
+
+
 def filler_only(utterance):
     """Every word besides the count is conversational filler, so the count answers the open question."""
     text = VERB_DO.sub(" ", alias_text(utterance))
@@ -728,7 +745,8 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
         if state["phase"] == "permission":
             return turn("permission_granted")
         return turn("continue" if state["phase"] == "shop" else "unclear")
-    affirmation = text in AFFIRM or is_affirmation(text)
+    affirmation = text in AFFIRM or is_affirmation(text) or (
+        state["phase"] in {"verify", "permission"} and text in {"ji", "jee", "gee", "जी", "ji ji", "जी जी", "जी जी हाँ"})
     if affirmation and question:
         return turn("summary" if state["phase"] == "shop" and state["basket"] else "unclear")
     if affirmation or (state["phase"] in {"verify", "permission", "shop"} and text in ACKNOWLEDGEMENT):
@@ -744,7 +762,8 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
             state.get("contact_store") and contains(text, state["contact_store"])
             and any_phrase(text, ("this is", "speaking for", "i handle orders for", "haan", "हाँ", "ஆம்"))
         )
-        if direct_identity and (text in IDENTITY_ONLY or introduced_store or SELF_HANDLER.fullmatch(text)):
+        if direct_identity and (text in IDENTITY_ONLY or introduced_store or SELF_HANDLER.fullmatch(text)
+                                or self_reference(text)):
             return turn("identity")
     if explicit and switch_only(text):
         return turn("language")

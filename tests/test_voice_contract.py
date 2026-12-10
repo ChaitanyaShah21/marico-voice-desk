@@ -202,8 +202,10 @@ class VoiceContractTests(unittest.TestCase):
         first = self.live_turn(call, "हाँ।")
         second = self.live_turn(call, "हाँ।")
         self.assertNotEqual(first, second)
-        prompts = [self.live_turn(call, "आवाज़ आ रही है।", heard=True) for _ in range(3)]
-        self.assertEqual(len(set(prompts)), 3)
+        # Two rephrasings and one plain yes/no prompt come before the call ends.
+        prompts = [self.live_turn(call, "आवाज़ आ रही है।", heard=True) for _ in range(4)]
+        self.assertEqual(len(set(prompts)), 4)
+        self.assertIn("हाँ", prompts[2])
         self.assertEqual(call.call["outcome"], "hangup")
         self.assertEqual(call.call["tasks"], [])
 
@@ -329,6 +331,33 @@ class VoiceContractTests(unittest.TestCase):
         self.provider.proposal = {"intent": "total_question", "product": ""}
         call.say("Kitne ka maal banta hai sab milake")
         self.assertEqual(call.basket, {})
+        self.assertIsNone(call.call["order"])
+
+
+    def test_short_hindi_answers_in_the_opening(self):
+        call = CallHarness(self.client, "R003", "15:30", mode="sarvam", shop=False)
+        call.say("Ji.")
+        self.assertEqual(call.call["phase"], "permission")
+        call.say("Ji.")
+        self.assertEqual(call.call["phase"], "shop")
+        other = CallHarness(self.client, "R087", "15:30", mode="sarvam", shop=False)
+        other.say("Hello?")
+        self.assertEqual(other.call["phase"], "verify")
+        other.say("Muche.")
+        self.assertEqual(other.call["phase"], "permission")
+
+    def test_model_sees_the_question_and_can_only_cite_a_spoken_count(self):
+        call = self.call()
+        call.say("Set Wet deodorant kitna available hai?")
+        self.provider.proposal = {"intent": "quantity", "count": "40"}
+        call.say("uske 25 rakh lena bhaiya jaldi")
+        self.assertEqual(call.basket, {})
+        body = self.provider.calls[-1][3]["json"]
+        self.assertIn("assistant_last_said", body["messages"][1]["content"])
+        self.assertIn("Set Wet Deodorant", json.loads(body["messages"][1]["content"])["assistant_last_said"])
+        self.provider.proposal = {"intent": "quantity", "count": "25"}
+        call.say("uske 25 rakh lena bhaiya jaldi")
+        self.assertEqual(call.basket, {"P015": 25})
         self.assertIsNone(call.call["order"])
 
 

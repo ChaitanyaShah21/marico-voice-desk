@@ -118,9 +118,12 @@ class Dialogue:
     def retry_opening(self, *, heard):
         misses = self.state.get("opening_misses", 0) + int(heard)
         self.state["opening_misses"] = misses
-        if misses >= 3:
+        if misses >= 4:
             self.close("hangup")
             return self.reply("opening_end")
+        if misses == 3:
+            # One last, very simple yes/no before giving up on a noisy line.
+            return self.reply(f"{self.state['phase']}_last", store=self.retailer.name)
         alternate = not self.state.get("opening_alternate", False)
         self.state["opening_alternate"] = alternate
         phase = self.state["phase"]
