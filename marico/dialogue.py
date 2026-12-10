@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from .catalogue import IST, LANGUAGES, rupees
 from .interpret import (
-    VERB_DO, BRAND_FORMS, CATEGORIES, CORRECTION, OFFER_REFUSAL, OPENING_HESITATION, OTHER_COMPANIES, Edit, any_phrase, category_of,
+    SIZE_RE, VARIANTS, VERB_DO, BRAND_FORMS, CATEGORIES, CORRECTION, alias_text, canonical_size, OFFER_REFUSAL, OPENING_HESITATION, OTHER_COMPANIES, Edit, any_phrase, category_of,
     is_order_confirmation,
     match_products, normalize, parse_number,
 )
@@ -17,6 +17,8 @@ from .prompts import (
 )
 
 RESTATEMENT = ("bola", "bola na", "बोला", "kaha", "कहा", "i said", "i told", "already said", "told you", "as i said")
+ANSWERABLE = {"discover", "quote", "browse", "product_question", "demand", "basket_question", "total_question",
+              "discount", "recommend", "identity_question"}
 QUESTION_INTENTS = {"identity_question", "total_question", "basket_question", "product_question"}
 ORDER_LINE_PENDING = {"product", "quantity", "stock"}
 
@@ -452,6 +454,26 @@ class Dialogue:
             return self.reply("clarify_need" if self.state["mode"] == "sarvam" else "clarify")
         if intent in {"quote", "discover", "recommend"}:
             return self.catalogue_answer(turn)
+        if intent == "missed_question":
+            question = self.state.pop("deferred_question", "")
+            if question:
+                return self.answer_followup(question) or self.reply("repeat_question")
+            return self.reply("repeat_question")
+        if intent == "edit" and turn.followup:
+            # Take the order first, then answer the question asked in the same sentence.
+            offered_before = self.state["offered_trial"]
+            before = dict(self.basket)
+            reply = self.edit_order(turn.edits)
+            if self.state["pending"] or self.state.get("queued") or self.state.get("paired_order"):
+                self.state["deferred_question"] = turn.followup
+                return reply
+            changed = [sku for sku in self.basket if before.get(sku) != self.basket[sku]]
+            self.state.update(offer=None, summary=None, offered_trial=offered_before)
+            answer = self.answer_followup(turn.followup)
+            prefix = self.added_prefix(changed)
+            if prefix and answer.startswith("जी, "):
+                answer = answer[len("जी, "):]
+            return (prefix + answer) if answer else reply
         if intent == "edit":
             bare = len(turn.edits) == 1 and not turn.edits[0].product and turn.edits[0].operation == "set"
             correction = any_phrase(normalize(utterance), CORRECTION + ("actually", "instead", "switch"))
@@ -549,7 +571,7 @@ class Dialogue:
             return self.pending_question()
         return self.reply("needs")
 
-    def resolve(self, edit):
+    def resolve(self, edit, *, prefer_current=True):
         pending = self.state["pending"] or {}
         focus = self.state["focus"]
         if edit.product:
@@ -562,6 +584,13 @@ class Dialogue:
                 candidates = focused
             if not candidates and self.basket and not restriction:
                 candidates, _ = match_products(self.catalogue, edit.product, tuple(self.basket))
+            if not candidates and focus and not restriction:
+                # "500 ml के 10" while discussing Parachute 200 ml means the Parachute 500 ml pack.
+                family = tuple(sku for sku, product in self.catalogue.products.items()
+                               if product.name == self.catalogue.products[focus].name)
+                candidates, _ = match_products(self.catalogue, edit.product, family)
+            if not prefer_current:
+                return candidates
             in_basket = [product for product in candidates if product.sku in self.basket]
             named_sizes = {product.pack for product in candidates if product.pack in normalize(edit.product)}
             if len(candidates) > 1 and len(in_basket) == 1 and not named_sizes and not restriction:
@@ -712,11 +741,22 @@ class Dialogue:
         brands = {brand for form, brand in BRAND_FORMS.items() if any_phrase(text, (form,))}
         if not category and not brands:
             return self.range_overview()
-        stocked = self.stocked(lambda product: (not keep or keep(product)) and (not brands or product.brand in brands))
+        variant = next((word for word, terms in VARIANTS if word != "coconut oil" and any_phrase(text, terms)), None)
+        if variant and not category and not brands:
+            category, keep = "oil", next(rule for name, _, rule in CATEGORIES if name == "oil")
+        stocked = self.stocked(lambda product: (not keep or keep(product)) and (not brands or product.brand in brands)
+                               and (not variant or variant in product.name.casefold()))
         in_draft = {self.catalogue.products[sku].name for sku in self.basket}
         options = list(dict.fromkeys(product.name for product in stocked if product.name not in in_draft))
         if not options:
             return self.reply("browse_empty" if not stocked else "browse_no_more")
+        single = [product for product in stocked if product.name == options[0]]
+        if len(options) == 1 and len(single) == 1:
+            # Only one product fits: give its stock straight away.
+            product = single[0]
+            self.state.update(focus=product.sku, pending={"kind": "quantity", "sku": product.sku})
+            return self.reply("catalogue", product=self.label(product.sku), unit=spoken_unit(self.locale, product),
+                              available=self.stock[product.sku])
         items = join_all(self.locale, options[:6])
         if category:
             return self.reply("browse_range", range=range_name(self.locale, category), items=items)
@@ -751,7 +791,9 @@ class Dialogue:
     def catalogue_answer(self, turn):
         if turn.edits:
             edit = turn.edits[0]
-            candidates = self.resolve(edit)
+            candidates = self.resolve(edit, prefer_current=False)
+            if not candidates and edit.product:
+                return self.pack_missing(edit)
             if len(candidates) > 1 and turn.intent in {"quote", "discover"}:
                 return self.answer_for_packs(candidates[:5], turn.intent)
             if len(candidates) != 1:
@@ -912,6 +954,7 @@ class Dialogue:
             return self.reply("budget_ask")
         self.state["offer"] = None
         work = list(edits)
+        before = dict(self.basket)
         added, resolved = [], set()
         while work:
             edit = work.pop(0)
@@ -921,7 +964,8 @@ class Dialogue:
                 return self.added_prefix(added) + issue
             if edit.operation != "remove" and self.state["focus"]:
                 resolved.add(self.state["focus"])
-                if self.state["focus"] not in added:
+                changed = before.get(self.state["focus"]) != self.basket.get(self.state["focus"])
+                if changed and self.state["focus"] not in added:
                     added.append(self.state["focus"])
             paired = self.state.get("paired_order", [])
             if paired:
@@ -943,6 +987,49 @@ class Dialogue:
         if len(added) > 1 and not self.state["summary"]:
             reply = self.added_prefix(added) + reply
         return reply
+
+    def answer_followup(self, question):
+        from .interpret import rule_turn
+        asked = rule_turn(question, self.state, self.catalogue)
+        if asked.intent not in ANSWERABLE:
+            return ""
+        return self.handle(asked, question)
+
+    def pack_missing(self, edit):
+        """"Saffola Gold 500 ml" does not exist: name the packs it does come in and keep the quantity."""
+        family = match_products(self.catalogue, SIZE_RE.sub(" ", alias_text(edit.product)))[0]
+        pending = self.state["pending"] or {}
+        if not family and pending.get("kind") == "product" and pending.get("choices"):
+            # "500 ml के 10" while choosing a Saffola Gold pack still refers to Saffola Gold.
+            family = [self.catalogue.products[sku] for sku in pending["choices"]]
+            previous = pending.get("previous") or {}
+            if edit.quantity is None and previous.get("quantity"):
+                edit = Edit(edit.product, previous["quantity"], previous.get("unit", "pack"))
+        if not family:
+            return self.ask_pack([], edit)
+        names = list(dict.fromkeys(product.name for product in family))
+        stocked = [product for product in family if self.stock.get(product.sku, 0) >= product.minimum] or family
+        sizes = [canonical_size(match) for match in SIZE_RE.finditer(alias_text(edit.product))]
+        asked = sizes[0] if sizes else ""
+        self.state["pending"] = {"kind": "product", "choices": [product.sku for product in stocked],
+                                 "previous": asdict(edit), "catalogue_intent": None}
+        if asked and len(names) == 1:
+            unit = asked.split()[1]
+            asked = asked.split()[0] + " " + {"hi-IN": {"ml": "मिलीलीटर", "litre": "लीटर", "g": "ग्राम", "kg": "किलो"}}.get(
+                self.locale, {}).get(unit, unit)
+            if len(stocked) == 1:
+                # Only one real pack: offer it with the quantity already given, so "हाँ" settles it.
+                only = stocked[0]
+                self.state["pending"] = None
+                self.state["focus"] = only.sku
+                self.state["offer"] = {"kind": "alternative", "sku": only.sku, "quantity": edit.quantity}
+                if edit.quantity:
+                    return self.reply("pack_missing_one", product=names[0], size=asked, option=spoken_pack(self.locale, only),
+                                      quantity=edit.quantity, unit=spoken_unit(self.locale, only))
+                return self.reply("pack_missing_pick", product=names[0], size=asked, option=spoken_pack(self.locale, only))
+            return self.reply("pack_missing", product=names[0], size=asked,
+                              options=choice_list(self.locale, stocked[:4]))
+        return self.reply("choose", options=choice_list(self.locale, stocked[:4]))
 
     def added_prefix(self, skus):
         lines = [self.reply("line", product=self.label(sku), quantity=self.basket[sku],
@@ -966,6 +1053,8 @@ class Dialogue:
                 return self.pending_question()
             if edit.unit == "box" and not candidates:
                 return self.reply("box")
+            if not candidates and edit.product:
+                return self.pack_missing(edit)
             if (not edit.product and edit.quantity and len(candidates) > 1
                     and {product.sku for product in candidates} <= set(self.basket)):
                 self.ask_pack(candidates, edit)

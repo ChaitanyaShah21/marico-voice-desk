@@ -2,7 +2,7 @@
 
 ## Automated evidence
 
-All 108 Flask and adapter tests passed on December 10, 2026. The suite runs against the original workbook and fresh temporary SQLite databases. The tests exercise all **19 supplied workbook scenarios** and targeted regressions, including ambiguous units and quantities, revised read-back, duplicate submission, competing stock commits, verified identity, immediate retry of ended rehearsals, no-answer retries, do-not-call and provider timeout recovery.
+All 113 Flask and adapter tests passed on December 10, 2026. The suite runs against the original workbook and fresh temporary SQLite databases. The tests exercise all **19 supplied workbook scenarios** and targeted regressions, including ambiguous units and quantities, revised read-back, duplicate submission, competing stock commits, verified identity, immediate retry of ended rehearsals, no-answer retries, do-not-call and provider timeout recovery.
 
 The interview-panel review added regressions for negated orders, mixed price questions, ambiguous multi-item edits, unnamed quantity corrections, refusals of substitutions and callbacks, and questions that sound like confirmation. It also checks stale-response recovery, a single attempt per callback appointment, separation of workbook snapshots, same-origin browser access, and confinement of model assistance to opening replies and catalogue questions.
 
@@ -26,7 +26,7 @@ The order dialogue regressions replay the Mahalaxmi Kirana Store transcript. The
 
 ## Conversation quality regressions
 
-A December 10 review replayed two retailer calls in which the agent repeated a pack question, ignored questions about other products and mixed up quantities. The cause was a pending question that captured every later turn it could not interpret. Thirty-four conversation regressions in `tests/test_conversation.py` now cover the fixes:
+A December 10 review replayed two retailer calls in which the agent repeated a pack question, ignored questions about other products and mixed up quantities. The cause was a pending question that captured every later turn it could not interpret. Thirty-nine conversation regressions in `tests/test_conversation.py` now cover the fixes:
 
 - **Questions get answers.** Questions about stock, price, pack lists, product descriptions, other oils, other companies, running total, draft contents and the caller’s identity are each answered during an open pack choice. The open question then resumes.
 - **No loops.** Two unclear replies drop the pending question and offer other help.
@@ -36,6 +36,7 @@ A December 10 review replayed two retailer calls in which the agent repeated a p
 - **Confirmation.** Natural Hindi confirmation places an order after a heard read-back. A soft “ok” does not.
 - **Answers to “how many?”.** A count is taken when the rest of the sentence is conversational filler, as in “25 piece कर दो आप”, “अरे 25 बोला ना” or “chalo 25 kar do”. An unknown product word, a negation, a past purchase, a shelf count or “25 ya 30” is not taken. Repeating the count just given confirms that line and does not answer a pending add-on offer. A misheard “set weight” resolves to the Set Wet product under discussion.
 - **Multi-item orders and confirmation.** A replayed three-item call previously discarded all three lines because one was ambiguous. Clear lines are now kept, the ambiguous or over-stock line is asked about with its quantity, and queued lines follow. In that call, “जी” and “मैंने कहा जी order लगा दीजिए” after the heard read-back were not recognised. Both now place the order. Negated and conditional wording does not, and low-confidence speech still never confirms.
+- **Packs and follow-up questions.** In another replayed call, the retailer asked for 500 ml Saffola, which comes only in 1 and 5 litre packs, and heard “didn’t understand” three times. The agent now names the real packs and keeps the count. A size without a brand uses the previous product. A question asked within an order is answered after the line is added. Family questions list every pack instead of the line just ordered. Product names in Latin script no longer switch the reply to English.
 - **Bounded confusion.** The third unclear reply asks for one short sentence and the fourth offers a representative. The fifth records a human follow-up and ends politely. No reply repeats while the agent is confused.
 - **Ranges, demand and schemes.** Open-ended “what do you have?” gets a summary by range. Range questions list only that range. Demand questions rank in-stock products by monthly purchase value among shops on the same distributor. Discount, scheme and offer questions are answered honestly, because the workbook holds no scheme data.
 - **Opening and callbacks.** Romanised Hindi price, total, product and callback questions are handled, and so are natural identity replies such as “हाँ जी, मैं ही देखता हूँ”.

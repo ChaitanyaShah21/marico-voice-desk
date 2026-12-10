@@ -341,6 +341,51 @@ class ConversationTests(unittest.TestCase):
         call.say("Say it.")
         self.assertEqual(call.call["phase"], "shop")
 
+    def test_size_without_brand_inherits_the_product_named_before_it(self):
+        call = self.call()
+        call.say("मुझे Parachute oil की 200 ml की bottles चाहिए 50, 500 ml की bottles चाहिए 10.")
+        self.assertEqual(call.basket, {"P002": 50, "P001": 10})
+
+    def test_pack_that_does_not_exist_names_the_real_packs_and_keeps_the_count(self):
+        call = self.call()
+        reply = call.say("Saffola Gold 500 ml 20 piece")
+        self.assertIn("500 मिलीलीटर में नहीं आता", reply)
+        self.assertIn("1 लीटर या 5 लीटर", reply)
+        self.assertIn("नहीं आता", call.say("500 ml 10 piece pack कर दो।"))
+        call.say("1 लीटर")
+        self.assertEqual(call.basket, {"P006": 10})  # the latest count given wins
+        only = call.say("Sabola Active 5 ml 15 piece.")
+        self.assertIn("सिर्फ़ 1 लीटर", only)
+        self.assertIn("15", only)
+        self.assertIn("सिर्फ़ 6", call.say("हाँ"))  # D001 holds only six Saffola Active 1 litre
+        call.say("हाँ")
+        self.assertEqual(call.basket, {"P006": 10, "P008": 6})
+
+    def test_question_inside_an_order_is_answered(self):
+        call = self.call()
+        reply = call.say("Parachute Advance Aloe Vera Oil 15 piece चाहिए, 200 ml की bottles. Parachute Advance. "
+                         "जो दूसरा वाला कौन सा parachute advance होगा आपके पास?")
+        self.assertEqual(call.basket, {"P005": 15})
+        self.assertIn("Jasmine", reply)
+        self.assertIn("129", reply)
+        self.assertIn("छूट गया", call.say("नहीं, मैंने आपसे कुछ पूछा था अभी just."))
+
+    def test_family_question_lists_every_pack_even_after_ordering_one(self):
+        call = self.call()
+        call.say("Parachute Advance Aloe Vera 200 ml 15 piece")
+        call.say("नहीं रहने दो")
+        reply = call.say("Marico Advance कौनसे-कौनसे available होंगे आपके पास?")
+        self.assertIn("Jasmine", reply)
+        self.assertIn("Aloe Vera", reply)
+        advance = call.say("इसके अलावा कोई और Marico का Advance Oil available है आपके पास?")
+        self.assertIn("Jasmine", advance)
+        self.assertNotIn("Saffola", advance)
+
+    def test_product_names_do_not_switch_the_reply_language(self):
+        call = self.call()
+        self.assertIn("नहीं आता", call.say("Sabola Active 5 ml 15 piece."))
+        self.assertEqual(call.call["locale"], "hi-IN")
+
     def test_retailer_transcript_with_two_parachute_variants(self):
         # Replays the reported Friends Provisions call end to end.
         call = self.call(shop=False)

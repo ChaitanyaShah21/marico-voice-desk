@@ -371,6 +371,10 @@ NATIVE_BRANDS = {
     "पैराशूट नारियल तेल": "parachute coconut oil", "parashoot": "parachute", "parashute": "parachute",
     "सफोला गोल्ड": "saffola gold", "सफ़ोला गोल्ड": "saffola gold", "சஃபோலா கோல்ட்": "saffola gold",
     "सफोला": "saffola", "सफ़ोला": "saffola", "சஃபோலா": "saffola", "safola": "saffola",
+    "sabola": "saffola", "saffolla": "saffola", "safolla": "saffola", "shafola": "saffola", "saphola": "saffola",
+    "सबोला": "saffola", "सफोल": "saffola", "parashut": "parachute", "parachut": "parachute", "paracute": "parachute",
+    "पैराशूट ऑयल": "parachute oil", "livan": "livon", "liwon": "livon", "lewon": "livon", "nihaar": "nihar",
+    "nehar": "nihar", "निहार नेचुरल्स": "nihar",
     "लिवॉन": "livon", "लिवोन": "livon", "லிவான்": "livon", "लिवॉन सीरम": "livon serum",
     "सेट वेट": "set wet", "सेटवेट": "set wet", "செட் வெட்": "set wet", "set weight": "set wet", "setwet": "set wet",
     "set vet": "set wet", "सेट वेट डियो": "set wet deodorant", "सेट वेट जेल": "set wet hair gel", "सेट वेट": "set wet",
@@ -427,6 +431,7 @@ class Turn:
     explicit_language: bool = False
     source: str = "rules"
     budget_paise: int | None = None
+    followup: str = ""
 
 
 def alias_text(text):
@@ -668,6 +673,11 @@ def switch_only(text):
     )
 
 
+CATALOGUE_WORDS = set("""
+    parachute saffola livon set wet nihar naturals coconut oil oils advansed advanced advance jasmine aloe vera gold
+    active oats masala honey peanut butter serum hair gel cream deodorant deo ml litre liter litres liters l kg g gm
+    gram grams piece pieces pack packs packet packets bottle bottles box boxes marico unit units
+""".split())
 HINGLISH = set("""
     haan han ha ji nahi nahin kya hai hain ka ke ki mein me de do dijiye chahiye kar karo karna bhej bhejo aur bhi
     wala wali wale kitna kitne kaun kaunse konse koi sab abhi kal theek thik accha achha bolo boliye bolie mujhe mera
@@ -689,7 +699,8 @@ def detected_locale(text, current, speech_locale=None):
     if len(text.split()) >= 3:
         if speech_locale in LOCALES:
             return speech_locale
-        words = [word for word in text.split() if not word.replace(".", "").isdigit()]
+        words = [word for word in alias_text(text).split()
+                 if not word.replace(".", "").isdigit() and word not in CATALOGUE_WORDS]
         if len(words) >= 3 and all(word.isascii() for word in words) and not set(words) & HINGLISH:
             return "en-IN"
         if any_phrase(text, ("actually", "could you", "can you", "can i", "i m", "i am", "make that",
@@ -716,7 +727,35 @@ def budget_amount(utterance):
     return int(value * 100) - any_phrase(text, STRICT_CAP)
 
 
+QUESTION_WORDS = ("कौन", "kaun", "konsa", "kaunsa", "konse", "which", "what", "क्या", "kya", "kitna", "कितना",
+                  "कितने", "how", "available", "उपलब्ध")
+MISSED_QUESTION = ("पूछा था", "puchha tha", "pucha tha", "poocha tha", "i asked", "i had asked", "mera sawal",
+                   "मेरा सवाल", "मेरे सवाल", "jawab nahi", "जवाब नहीं", "answer my question", "didn't answer")
+
+
+def split_followup(utterance):
+    """Separate an order from a question asked in the same breath: "Aloe Vera 15 piece. कौन सा दूसरा होगा?"."""
+    sentences = [part.strip() for part in re.split(r"(?<=[.?!।])\s+", utterance.strip()) if part.strip()]
+    if len(sentences) < 2:
+        return utterance, ""
+    def asks(sentence):
+        return sentence.endswith(("?", "？")) or (
+            any_phrase(normalize(sentence), QUESTION_WORDS) and not re.search(r"\d", sentence))
+    questions = [sentence for sentence in sentences if asks(sentence)]
+    orders = [sentence for sentence in sentences if sentence not in questions]
+    if not questions or not any(re.search(r"\d", sentence) for sentence in orders):
+        return utterance, ""
+    return " ".join(orders), questions[-1]
+
+
 def rule_turn(utterance, state, catalogue, *, speech_locale=None):
+    if state["phase"] == "shop":
+        order_text, followup = split_followup(utterance)
+        if followup:
+            base = rule_turn(order_text, state, catalogue, speech_locale=speech_locale)
+            if base.intent == "edit":
+                return Turn(base.intent, base.locale, base.edits, base.explicit_language, base.source,
+                            base.budget_paise, followup)
     text = normalize(utterance)
     current = state["locale"]
     question = any(mark in utterance for mark in ("?", "？", "؟"))
@@ -747,6 +786,8 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
         return turn("insight")
     if any_phrase(text, WHO_QUESTION):
         return turn("identity_question")
+    if state["phase"] == "shop" and any_phrase(text, MISSED_QUESTION) and not re.search(r"\d", text):
+        return turn("missed_question")
     if state["phase"] == "shop":
         numbers = [m for m in NUMBER_RE.finditer(SIZE_RE.sub(" ", alias_text(utterance)))]
         asks = question or any_phrase(text, ("kitna", "कितना", "कितने", "how much", "what", "क्या", "बताओ", "बताइए"))

@@ -238,6 +238,21 @@ MESSAGES = {
         "माफ़ कीजिए, {quantity} पीस किस सामान के लिए रखूँ: {options}?",
         "மன்னிக்கவும், {quantity} எந்தப் பொருளுக்கு: {options}?",
     ),
+    "pack_missing": (
+        "Sorry, {product} doesn’t come in {size}. It comes in {options}. Which one would you like?",
+        "माफ़ कीजिए, {product} {size} में नहीं आता। यह {options} में आता है। आपको कौन सा चाहिए?",
+        "மன்னிக்கவும், {product} {size} அளவில் வராது. {options} அளவுகளில் வரும். எது வேண்டும்?",
+    ),
+    "pack_missing_one": (
+        "Sorry, {product} doesn’t come in {size}. It only comes in {option}. Shall I put down {quantity} {unit} of the {option} pack?",
+        "माफ़ कीजिए, {product} {size} में नहीं आता, सिर्फ़ {option} में आता है। क्या {option} के {quantity} {unit} लिख दूँ?",
+        "மன்னிக்கவும், {product} {size} அளவில் வராது, {option} மட்டுமே. {option} {quantity} {unit} குறிக்கட்டுமா?",
+    ),
+    "pack_missing_pick": (
+        "Sorry, {product} doesn’t come in {size}. It only comes in {option}. Would you like that pack?",
+        "माफ़ कीजिए, {product} {size} में नहीं आता, सिर्फ़ {option} में आता है। क्या वही लें?",
+        "மன்னிக்கவும், {product} {size} அளவில் வராது, {option} மட்டுமே. அதையே எடுக்கலாமா?",
+    ),
     "pack_clarify": (
         "Just so I get the right one, which pack would you like: {options}?",
         "जी, सही पैक लिखने के लिए बताइए, इनमें से कौन सा चाहिए: {options}?",
@@ -407,6 +422,11 @@ MESSAGES = {
         "I’m sorry, I can only check Marico products here. Your distributor can tell you about other brands. Is there a Marico product I can check for you?",
         "माफ़ कीजिए, मैं यहाँ सिर्फ़ Marico का स्टॉक देख सकता हूँ। दूसरी कंपनियों के बारे में आपके डिस्ट्रीब्यूटर बता पाएँगे। क्या Marico का कोई सामान देखूँ?",
         "மன்னிக்கவும், இங்கே Marico இருப்பை மட்டுமே பார்க்க முடியும். மற்ற நிறுவனங்களைப் பற்றி உங்கள் விநியோகஸ்தர் சொல்வார். Marico பொருள் ஏதாவது பார்க்கலாமா?",
+    ),
+    "repeat_question": (
+        "I’m sorry, I missed your question. Could you ask it once more?",
+        "माफ़ कीजिए, आपका सवाल मुझसे छूट गया। कृपया एक बार फिर पूछिए।",
+        "மன்னிக்கவும், உங்கள் கேள்வியைத் தவறவிட்டேன். மீண்டும் கேட்க முடியுமா?",
     ),
     "who_am_i": (
         "I’m Marico’s automated order assistant. I’m calling to help you reorder from your distributor’s stock.",
