@@ -233,6 +233,43 @@ class ConversationTests(unittest.TestCase):
         call.say("I'll take the offer")
         self.assertEqual(call.basket, {"P001": 10, "P006": 9})
 
+    def test_reported_set_wet_call_takes_the_count_first_time(self):
+        call = self.call(shop=False)
+        for text in ("जी हाँ, मैं Marico provision का order देखता हूँ।", "खाइए।"):
+            call.say(text)
+        self.assertEqual(call.call["phase"], "shop")
+        self.assertIn("115", call.say("Friends Provisions, set wet deodorant कितना available हुआ आपके पास?"))
+        offer = call.say("25 piece कर दो आप।")
+        self.assertEqual(call.basket, {"P015": 25})
+        self.assertIn("Livon", offer)
+        repeat = call.say("25 pieces कर दो बोला तो। 25, 25.")
+        self.assertIn("25 पीस", repeat)
+        self.assertEqual(call.basket, {"P015": 25})
+        call.say("नहीं नहीं, मैंने क्या बोला? 25 piece pack कर दो, तो कर दो।")
+        self.assertEqual(call.basket, {"P015": 25})
+        call.say("25 piece set weight order करने हैं मेरे को।")
+        self.assertEqual(call.basket, {"P015": 25})
+
+    def test_natural_answers_to_how_many(self):
+        accepted = ("25 piece कर दो आप", "अरे 25 बोला ना", "भाई 25 लिख लो", "पच्चीस", "pachis kar do", "just 25",
+                    "25 pieces I said", "chalo 25 kar do", "25 se kaam chal jayega", "deo ke 25", "मुझे 25 चाहिए")
+        rejected = ("25 Maggi bhi", "25 mat bhejo", "पिछली बार 25 लिए थे", "मेरे पास 25 पड़े हैं", "25 ya 30")
+        for index, answer in enumerate(accepted + rejected):
+            with self.subTest(answer=answer):
+                call = CallHarness(create_app(database=self.temp / f"count-{index}.sqlite3").test_client(), "R003")
+                call.say("Set Wet deodorant kitna available hai?")
+                call.say(answer)
+                self.assertEqual(call.basket, {"P015": 25} if answer in accepted else {})
+
+    def test_repeated_confusion_ends_in_a_handover_not_a_loop(self):
+        call = self.call()
+        call.say("Set Wet deodorant kitna available hai?")
+        replies = [call.say(text) for text in ("uske Maggi 25 wale", "uske Maggi 25 wale", "hmm kuch bhi", "blah blah")]
+        self.assertEqual(len(set(replies)), len(replies))
+        self.assertIn("प्रतिनिधि", call.say("pata nahi"))
+        self.assertEqual(call.call["outcome"], "escalated")
+        self.assertEqual(call.call["tasks"][0]["kind"], "human")
+
     def test_retailer_transcript_with_two_parachute_variants(self):
         # Replays the reported Friends Provisions call end to end.
         call = self.call(shop=False)

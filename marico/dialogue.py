@@ -16,6 +16,7 @@ from .prompts import (
     choice_list, join_all, pretty_invoice, range_name, say, spoken_category, spoken_pack, spoken_product, spoken_unit,
 )
 
+RESTATEMENT = ("bola", "bola na", "बोला", "kaha", "कहा", "i said", "i told", "already said", "told you", "as i said")
 QUESTION_INTENTS = {"identity_question", "total_question", "basket_question", "product_question"}
 ORDER_LINE_PENDING = {"product", "quantity", "stock"}
 
@@ -420,7 +421,19 @@ class Dialogue:
                     return self.pending_question()
                 # Asking the same question a third time does not help. Drop it and offer other help.
                 self.state.update(pending=None, paired_order=[])
-            if self.state["misunderstandings"] >= 2 or (intent == "unknown" and self.state["mode"] != "sarvam"):
+            focus = self.state["focus"]
+            if focus and re.search(r"\d", utterance):
+                # A number was heard: ask for the count plainly rather than offering a representative.
+                self.state["pending"] = {"kind": "quantity", "sku": focus}
+                return self.reply("count_only", product=self.label(focus))
+            misses = self.state["misunderstandings"]
+            if misses >= 5:
+                # Never loop: a person finishes the order instead.
+                self.request_human("Assistant could not understand the retailer", utterance)
+                return self.reply("handover")
+            if misses == 3:
+                return self.reply("stuck")
+            if misses >= 2 or (intent == "unknown" and self.state["mode"] != "sarvam"):
                 self.state["pending"] = {"kind": "human_offer"}
                 return self.reply("unknown")
             return self.reply("clarify_need" if self.state["mode"] == "sarvam" else "clarify")
@@ -429,7 +442,16 @@ class Dialogue:
         if intent == "edit":
             bare = len(turn.edits) == 1 and not turn.edits[0].product and turn.edits[0].operation == "set"
             correction = any_phrase(normalize(utterance), CORRECTION + ("actually", "instead", "switch"))
-            if previous_offer and bare and not correction and (turn.edits[0].quantity or turn.edits[0].unit != "pack"):
+            focus = self.state["focus"]
+            restated = bare and focus in self.basket and (
+                self.basket[focus] == turn.edits[0].quantity or any_phrase(normalize(utterance), RESTATEMENT))
+            if previous_offer and restated and self.basket.get(focus) == turn.edits[0].quantity:
+                # "I said 25" repeats the line just taken. Confirm it and keep the offer open.
+                self.state["offer"] = previous_offer
+                kept = self.reply("line_kept", product=self.label(focus), quantity=self.basket[focus])
+                return kept + " " + self.resume()
+            if previous_offer and bare and not correction and not restated and (
+                    turn.edits[0].quantity or turn.edits[0].unit != "pack"):
                 # "Give me 2" right after an offer refers to the offered item, not the last product discussed.
                 self.state["pending"] = {"kind": "quantity", "sku": previous_offer["sku"]}
                 self.state["focus"] = previous_offer["sku"]
@@ -516,6 +538,12 @@ class Dialogue:
                 candidates = focused
             if not candidates and self.basket and not restriction:
                 candidates, _ = match_products(self.catalogue, edit.product, tuple(self.basket))
+            current = pending.get("sku") or focus
+            if len(candidates) > 1 and current in {product.sku for product in candidates}:
+                # "Set Wet" while discussing Set Wet Deodorant means the deodorant, not a new choice.
+                named, _ = match_products(self.catalogue, edit.product)
+                if not any(product.pack in normalize(edit.product) for product in named if product.sku != current):
+                    candidates = [self.catalogue.products[current]]
             if edit.unit == "litre" and len(candidates) > 1 and not restriction:
                 one_litre = [product for product in candidates if product.sku == "P006"]
                 if one_litre and {product.sku for product in candidates} == {"P006", "P007"}:

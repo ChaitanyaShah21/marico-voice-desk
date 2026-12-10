@@ -113,7 +113,7 @@ SELF_HANDLER = re.compile(
     r"(?:देखता|देखती|संभालता|संभालती|dekhta|dekhti|sambhalta|sambhalti|karta|karti|करता|करती)(?: (?:हूँ|हूं|hoon|hun|hu))?"
 )
 OPENING_HESITATION = ("no", "not", "don't", "नहीं", "नही", "nahi", "nahin", "मत", "mat", "maybe", "शायद", "shayad", "இல்லை")
-HINDI_INVITATION = re.compile(r"(?:(?:हाँ|हां|हा|जी|haan|han|ha|ji|आप|aap) )*(?:बोलिए|बोलिये|बोलो|बताइए|बताइये|boliye|bolie|bolo|bataiye)")
+HINDI_INVITATION = re.compile(r"(?:(?:हाँ|हां|हा|जी|haan|han|ha|ji|आप|aap) )*(?:बोलिए|बोलिये|बोलो|बताइए|बताइये|कहिए|कहिये|खाइए|boliye|bolie|bolo|bataiye|kahiye|kahie)(?: (?:कहिए|कहिये|बोलिए|बोलिये|kahiye|boliye))*")
 PERMISSION_ONLY = {
     "go ahead", "please go ahead", "yes go ahead", "go ahead please", "go on", "please go on", "yes now is fine", "now is fine", "हाँ अभी बात कर सकते हैं",
     "हां अभी बात कर सकते हैं", "हा अभी बात कर सकते हैं", "ஆமாம் இப்போது பேசலாம்",
@@ -199,6 +199,8 @@ DEMAND = ("demand", "zyada bik", "jyada bik", "ज़्यादा बिक",
           "fast moving", "fast selling", "popular", "trending", "chal raha", "chalta hai", "चल रहा", "चलता है",
           "best seller", "bestseller", "best selling", "most sold", "sells the most", "what sells", "sabse zyada bik",
           "सबसे ज़्यादा बिक", "सबसे ज्यादा बिक", "अच्छा चलता", "अच्छा बिक", "achha bik", "hot item")
+# A count is not an answer when the retailer negates it ("25 mat bhejo") or is not ordering it.
+NEGATED_COUNT = ("mat", "मत", "don't", "do not", "not", "nahi chahiye", "नहीं चाहिए", "nahin chahiye", "no need")
 TAKE_OFFER = ("take the offer", "i ll take it", "i will take it", "i ll take that", "add that too", "add it",
               "le lo", "le lenge", "le lunga", "ले लो", "ले लेंगे", "ले लूँगा", "ले लीजिए", "डाल दो", "daal do")
 OFFER_QUESTION = ("offer", "offers", "ऑफर", "deal", "deals", "promotion", "promotions", "cashback")
@@ -260,7 +262,8 @@ ORDER_ACTIONS = (
     "de do", "de dijiye", "bhej", "bhejo", "laga do", "chahiye", "भेज", "भेजिए", "दीजिए", "चाहिए",
     "कर दो", "कर दीजिए", "restock", "replenish", "डाल दो", "डाल दीजिए", "daal do", "dal do", "लिख दो", "लिख लो",
     "likh do", "likh lo", "रख दो", "रख लो", "rakh do", "जोड़ दो", "जोड़ दीजिए", "jod do", "मंगवाना", "मँगवाना",
-    "put down", "add",
+    "put down", "add", "order करने", "ऑर्डर करने", "order karne", "order karna", "ऑर्डर करना", "order करना",
+    "मँगवाने", "मंगवाने", "mangwane", "mangwana",
     "கொடுங்கள்", "குடுங்கள்", "வேண்டும்", "அனுப்புங்கள்",
 )
 CONDITIONS = ("if", "only when", "only with", "only on", "provided that", "as long as", "subject to",
@@ -341,7 +344,8 @@ NATIVE_BRANDS = {
     "सफोला गोल्ड": "saffola gold", "सफ़ोला गोल्ड": "saffola gold", "சஃபோலா கோல்ட்": "saffola gold",
     "सफोला": "saffola", "सफ़ोला": "saffola", "சஃபோலா": "saffola", "safola": "saffola",
     "लिवॉन": "livon", "लिवोन": "livon", "லிவான்": "livon", "लिवॉन सीरम": "livon serum",
-    "सेट वेट": "set wet", "सेटवेट": "set wet", "செட் வெட்": "set wet",
+    "सेट वेट": "set wet", "सेटवेट": "set wet", "செட் வெட்": "set wet", "set weight": "set wet", "setwet": "set wet",
+    "set vet": "set wet", "सेट वेट डियो": "set wet deodorant", "सेट वेट जेल": "set wet hair gel", "सेट वेट": "set wet",
     "निहार": "nihar", "நிஹார்": "nihar", "ओट्स": "oats", "ஓட்ஸ்": "oats",
     "एलो वेरा": "aloe vera", "जैस्मिन": "jasmine", "narial tel": "coconut oil",
     "पाँच सौ": "500", "पांच सौ": "500", "पान्सो": "500", "पांसो": "500", "पाँच्शो": "500",
@@ -469,6 +473,9 @@ def quantities(utterance, known_sizes):
     change = re.search(rf"(?<!\S)from ({WORD_NUMBER}|\d+) to ({WORD_NUMBER}|\d+)(?!\S)", text)
     if change and any_phrase(text, ("change", "correct", "replace", "make", "update")):
         text = text[:change.start()] + change[2] + text[change.end():]
+    span = re.search(r"(?<!\S)(\d+)\s*(?:to|or|ya|या|முதல்|-)\s*(\d+)(?!\S)", text)
+    if span:
+        return None, "unclear", tuple(dict.fromkeys(int(value) for value in span.groups()))
     if re.search(r"(?<!\S)\d+(?:\.\d+)?\s*(?:to|or|ya|या|முதல்|-)\s*\d+(?!\S)", text):
         return None, "unclear", ()
     if re.search(r"(?<!\S)[-−–—]\s*\d", utterance) or any_phrase(text, ("minus", "negative")):
@@ -519,6 +526,24 @@ def contextual_quantity(utterance):
     text = VERB_DO.sub(" ", text)
     text = NUMBER_RE.sub(" ", text)
     return bool(text.strip() or normalize(utterance)) and set(text.split()) <= CONTEXT_WORDS
+
+
+FILLER = set(normalize("""
+    आप बोला बोले बोल कहा तो ना न ही भी हैं है था थे जी हाँ हां अरे यार भाई भैया बस अभी वो ये सब मैंने मैं मेरे मुझे को
+    क्या नहीं ठीक लिख लो दो कर करो करने करना ऑर्डर चाहिए पीस पैक पैकेट बोतल वाला वाली इतने उतने दीजिए दे दीजिये रख
+    bola bole bol kaha to na hi bhi hai hain tha the ji haan han arre are yaar bhai bhaiya bas ab abhi wo woh ye yeh
+    sab maine main mere mujhe ko kya nahi nahin theek thik likh lo do kar karo karne karna dijiye de rakh wala wali
+    please just only said i told you already ok okay sir madam so then right yes the a an put it down add make of
+    for me my order pieces piece pack packs packet packets bottle bottles units unit that this same number
+    wale wala chalo chalega chal se kaam jayega jaega ho hoga or ya या चलो चलेगा चल से काम जाएगा होगा वाले
+""").split())
+
+
+def filler_only(utterance):
+    """Every word besides the count is conversational filler, so the count answers the open question."""
+    text = VERB_DO.sub(" ", alias_text(utterance))
+    text = NUMBER_RE.sub(" ", text)
+    return set(text.split()) <= FILLER | CONTEXT_WORDS
 
 
 def equal_piece_count(utterance):
@@ -799,7 +824,14 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
         if (reference or quantity is not None or unit != "pack") and (
             reference or state["focus"] or state["pending"] or any_phrase(segment, ORDER)
         ):
-            if not reference and unit == "pack" and quantity is not None and not contextual_quantity(part):
+            answering_count = (
+                bool((state["pending"] or {}).get("sku") or state["focus"])
+                and (state["pending"] or {}).get("kind") != "callback"
+                and not any_phrase(segment, NEGATED_COUNT + HOLD_ORDER + CONDITIONS)
+                and filler_only(part)
+            )
+            if (not reference and unit == "pack" and quantity is not None
+                    and not contextual_quantity(part) and not answering_count):
                 return turn("unclear")
             edits.append(Edit(part if reference else "", quantity, unit, operation, alternatives))
 
@@ -815,7 +847,9 @@ def rule_turn(utterance, state, catalogue, *, speech_locale=None):
         return turn("needs")
     pending_kind = (state["pending"] or {}).get("kind")
     awaiting_quantity = pending_kind in {"quantity", "stock", "product"}
-    bare_quantity = bool(state["focus"] or awaiting_quantity) and contextual_quantity(utterance)
+    bare_quantity = bool(state["focus"] or awaiting_quantity) and (contextual_quantity(utterance) or (
+        (state["pending"] or {}).get("kind") != "callback" and filler_only(utterance)
+        and not any_phrase(text, NEGATED_COUNT + HOLD_ORDER + CONDITIONS)))
     named_count = state["phase"] == "shop" and any(edit.product and edit.quantity for edit in edits)
     if edits and (wants_order or bare_quantity or named_count or (awaiting_quantity and any(edit.product for edit in edits))):
         return turn("edit", tuple(edits))

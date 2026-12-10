@@ -93,6 +93,11 @@ MESSAGES = {
         "जी ज़रूर। मैंने सेल्स प्रतिनिधि से आपसे संपर्क करने का अनुरोध दर्ज कर दिया है। धन्यवाद।",
         "நிச்சயமாக. விற்பனைப் பிரதிநிதி உங்களைத் தொடர்புகொள்ளக் கோரிக்கை பதிவு செய்துள்ளேன். நன்றி.",
     ),
+    "handover": (
+        "I’m sorry we couldn’t complete this today. A sales representative will call you to finish your order. Thank you for your patience.",
+        "माफ़ कीजिए, आज ठीक से बात नहीं हो पाई। हमारे सेल्स प्रतिनिधि आपको कॉल करके ऑर्डर पूरा करेंगे। आपके धैर्य के लिए धन्यवाद।",
+        "மன்னிக்கவும், இன்று முடிக்க முடியவில்லை. விற்பனைப் பிரதிநிதி உங்களை அழைத்து ஆர்டரை முடிப்பார். நன்றி.",
+    ),
     "complaint": (
         "I’m sorry there was a problem with the delivery. I’ve recorded it so a sales representative can follow up with you.",
         "डिलीवरी में दिक्कत के लिए हमें खेद है। मैंने इसे दर्ज कर लिया है, सेल्स प्रतिनिधि आपसे संपर्क करेंगे।",
@@ -203,6 +208,16 @@ MESSAGES = {
         "माफ़ कीजिए, मैं ठीक से समझ नहीं पाया। मैं सामान, रेट, स्टॉक और ऑर्डर में मदद कर सकता हूँ। क्या आप चाहेंगे कि सेल्स प्रतिनिधि आपसे बात करें?",
         "மன்னிக்கவும், புரியவில்லை. பேக், விலை, இருப்பு, ஆர்டர் ஆகியவற்றில் உதவ முடியும். விற்பனைப் பிரதிநிதி தொடர்புகொள்ளட்டுமா?",
     ),
+    "count_only": (
+        "Sorry, I want to get this right. How many {product} should I add? Please say just the number, for example 25.",
+        "माफ़ कीजिए, सही लिखना चाहता हूँ। {product} के कितने पीस जोड़ूँ? कृपया सिर्फ़ संख्या बोलिए, जैसे पच्चीस।",
+        "மன்னிக்கவும், {product} எத்தனை சேர்க்கட்டும்? எண்ணிக்கையை மட்டும் சொல்லுங்கள், உதாரணமாக 25.",
+    ),
+    "stuck": (
+        "I’m sorry, I’m having trouble following. Could you say it in one short sentence, such as ‘Parachute 500 ml, 10 pieces’?",
+        "माफ़ कीजिए, मुझे समझने में दिक्कत हो रही है। कृपया एक छोटे वाक्य में बोलिए, जैसे ‘Parachute 500 ml के 10 पीस’।",
+        "மன்னிக்கவும், புரிந்துகொள்ள சிரமமாக உள்ளது. ‘Parachute 500 ml, 10 பீஸ்’ போல ஒரு சிறிய வாக்கியத்தில் சொல்லுங்கள்.",
+    ),
     "choose": (
         "Which pack would you like? We have {options}.",
         "इसमें {options} मिलते हैं। आपको कौन सा पैक चाहिए?",
@@ -242,6 +257,11 @@ MESSAGES = {
         "Thank you, I’ve added {quantity} of {product} to your order.",
         "जी, {product} के {quantity} पीस ऑर्डर में जोड़ दिए हैं।",
         "{product} {quantity} பீஸ் ஆர்டரில் சேர்த்துவிட்டேன்.",
+    ),
+    "line_kept": (
+        "Yes, I have {quantity} of {product} in your order.",
+        "जी, {product} के {quantity} पीस ऑर्डर में लिख लिए हैं।",
+        "ஆம், {product} {quantity} உங்கள் ஆர்டரில் உள்ளது.",
     ),
     "quantity": (
         "How many {product} would you like?",

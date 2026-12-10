@@ -41,7 +41,8 @@ The agent speaks politely and ends every reply with one clear question, so the r
 - **Language:** an English sentence gets an English reply and Hindi or Hinglish gets Hindi, whatever the retailer’s stated preference.
 - **Order state:** “total कितना हुआ?”, “मेरे order में क्या है?” and “add किया है क्या?” are answered from the draft. A pending add-on offer is repeated afterwards, so “ठीक है 2 दे दो” applies to the offered item rather than the previous line.
 - **Who is calling:** “आप कौन बोल रहे हो?” is answered in the opening and during the order.
-- **No loops:** an unclear reply re-asks the open question once. A second unclear reply drops that question and offers other help instead of repeating it.
+- **No loops:** an unclear reply re-asks the open question once, then asks for just the number or one short sentence. Next it offers a representative. After five misses, a representative is booked to finish the order. The agent does not repeat the same line.
+- **Natural counts:** after “how many?”, filler around the number is ignored, as in “25 piece कर दो आप” or “अरे 25 बोला ना”. A negation, a past purchase or an unknown product keeps the count out of the order.
 - **No silent loss:** a bare “नहीं” mid-order answers the last question (skip that line, or hold the read-back). It never ends the call or clears the basket. Only a “no” with nothing in progress ends the call.
 - **Natural confirmation:** “हाँ order लगा दो”, “बिल्कुल लगा दीजिए” or “yes, go ahead” after a heard read-back places the order. A soft “ok” or “correct” does not.
 
