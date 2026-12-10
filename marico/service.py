@@ -7,13 +7,43 @@ from uuid import uuid4
 
 from .catalogue import IST, rupees
 from .dialogue import Dialogue, new_state
-from .interpret import LOCALES, rule_turn
+from .interpret import LOCALES, PACK_OPTIONS, PRICE, STOCK_QUESTION, any_phrase, contains, normalize, rule_turn
 from .speech import ProviderError
 from .store import Conflict
 
 
 class Missing(Exception):
     """The requested simulated call or record does not exist."""
+
+
+def can_interrupt(turn, utterance, state):
+    """Allow self-contained requests while a previous prompt is still unheard."""
+    if turn.intent in {"opt_out", "wrong_contact", "complaint", "callback", "human", "cancel", "hold_order",
+                       "identity_question"}:
+        return True
+    if turn.intent == "identity":
+        return state["verified"] or contains(normalize(utterance), state["contact_store"])
+    if turn.intent == "permission_granted":
+        return state["verified"] and state["phase"] == "permission" and not state["needs_language"] and not state["pending"]
+    if state["phase"] != "shop":
+        return False
+    if turn.intent == "continue":
+        return not (state["summary"] or state["offer"] or state["pending"])
+    if turn.intent in {"paired_order", "paired_quantity", "paired_choice", "browse", "basket_question", "skip_offer",
+                       "total_question", "product_question"}:
+        return True
+    if turn.intent in {"quote", "discover"} and any_phrase(normalize(utterance), PRICE + PACK_OPTIONS + STOCK_QUESTION):
+        return True
+    if turn.intent in {"budget", "conditional_order", "summary", "language"}:
+        return True
+    if turn.intent != "edit" or not turn.edits:
+        return False
+    if all(edit.product and edit.quantity for edit in turn.edits):
+        return True
+    # The retailer already identified this pack in their own words, so the quantity has a clear referent.
+    pending = state["pending"] or {}
+    return (len(turn.edits) == 1 and bool(pending.get("retailer_named_pack"))
+            and turn.edits[0].unit == "pack" and bool(turn.edits[0].quantity))
 
 
 class Campaign:
@@ -42,12 +72,19 @@ class Campaign:
         with self.store.connection() as db:
             for retailer in self.catalogue.retailers.values():
                 eligible, reason, priority = self.store.eligibility(db, retailer, now)
-                queue.append({
+                entry = {
                     "id": retailer.id, "contact_id": retailer.contact, "name": retailer.name,
                     "city": retailer.city, "distributor_id": retailer.distributor,
                     "language": retailer.language, "window": retailer.window_label,
                     "eligible": eligible, "reason": reason, "priority": round(priority, 2),
-                })
+                }
+                if reason == "Recent contact":
+                    recent = self.store.latest_retailer_call(db, retailer)
+                    if recent and recent["status"] == "hangup":
+                        retry_id = recent["id"]
+                        if self.store.eligibility(db, retailer, now, retry_of=retry_id)[0]:
+                            entry["retry_call_id"] = retry_id
+                queue.append(entry)
         return sorted(queue, key=lambda item: (not item["eligible"], -item["priority"], item["id"]))
 
     def call(self, db, call_id):
@@ -89,7 +126,7 @@ class Campaign:
             db.execute("BEGIN")
             return self.snapshot(db, call_id)
 
-    def start(self, contact_id, at, mode):
+    def start(self, contact_id, at, mode, *, retry_of=None):
         retailer = self.catalogue.contacts.get(contact_id)
         if retailer is None:
             raise Missing("Synthetic contact not found.")
@@ -101,7 +138,7 @@ class Campaign:
             raise ProviderError("Start the simulator with downloaded models to use local voice.")
         call_id = str(uuid4())
         with self.store.write() as db:
-            eligible, reason, _ = self.store.eligibility(db, retailer, at)
+            eligible, reason, _ = self.store.eligibility(db, retailer, at, retry_of=retry_of)
             if not eligible:
                 raise Conflict(reason)
             db.execute(
@@ -157,14 +194,15 @@ class Campaign:
             return self.snapshot(db, call_id)
 
     def turn(self, call_id, request_id, version, *, text="", audio=None, mime=None,
-             source="text", speech_locale=None, low_confidence=False):
+             source="text", speech_locale=None, low_confidence=False, heard_message_id=None):
         if audio is not None:
             # Preserve fingerprints for audio turns written by the previous release.
             fingerprint = hashlib.sha256(audio).hexdigest()
         else:
-            fingerprint = hashlib.sha256(json.dumps(
-                [text, source, speech_locale, low_confidence], ensure_ascii=False,
-            ).encode()).hexdigest()
+            identity = [text, source, speech_locale, low_confidence]
+            if heard_message_id is not None:
+                identity.append(heard_message_id)
+            fingerprint = hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()
         with self.store.connection() as db:
             db.execute("BEGIN")
             call = self.call(db, call_id)
@@ -173,17 +211,23 @@ class Campaign:
             if call["status"] != "connected" or version != call["version"]:
                 raise Conflict("The call changed. Reload its latest state.")
             state = json.loads(call["state"])
+            previous_reply = self.store.latest_reply(db, call_id) if source == "sarvam_audio" else None
 
         # Provider I/O occurs before the write lock. A version check below protects against races.
         voice = self.voices.get(state["mode"])
+        if audio is None and source == "sarvam_audio" and state["mode"] != "sarvam":
+            raise Conflict("Start a Sarvam call to submit its live transcript.")
         if audio is not None:
             if not voice:
                 raise Conflict("Start a voice call with a server speech engine to submit microphone audio.")
             text, speech_locale = voice.transcribe(audio, mime, state["locale"])
             source = state["mode"] + "_audio"
         speech_locale = speech_locale if speech_locale in LOCALES else None
-        if low_confidence:
-            turn = rule_turn("", state, self.catalogue)
+        interrupted = previous_reply is not None and previous_reply.get("message_id") != heard_message_id
+        replay = False
+        if interrupted or low_confidence:
+            turn = rule_turn("" if low_confidence else text, state, self.catalogue, speech_locale=speech_locale)
+            replay = interrupted and not can_interrupt(turn, text, state)
         elif voice:
             turn = voice.interpret(text, state, self.catalogue, speech_locale)
         else:
@@ -195,23 +239,36 @@ class Campaign:
             if call["status"] != "connected" or call["version"] != version:
                 raise Conflict("The call changed while processing this turn. Use its latest state.")
             dialogue = Dialogue(self.catalogue, self.store, db, call, state)
-            self.store.log(db, call_id, "retailer", text or "Unclear audio", turn.locale or state["locale"],
-                           {"source": source, "intent": turn.intent, "interpreter": turn.source})
-            reply = dialogue.handle(turn, text)
+            self.store.log(db, call_id, "retailer", text or "Unclear audio", turn.locale or state["locale"], {
+                "source": source, "intent": "interrupted_prompt" if replay else turn.intent, "interpreter": turn.source,
+            })
+            if replay:
+                summary = state["summary"]
+                if summary and summary["token"] == previous_reply.get("readback_token"):
+                    summary["acknowledged"] = False
+                opening_prompt = state["phase"] == "verify" or (
+                    state["phase"] == "permission" and not state["needs_language"]
+                )
+                if opening_prompt and not state["pending"]:
+                    reply = dialogue.retry_opening(heard=False)
+                else:
+                    reply = previous_reply["text"]
+            else:
+                reply = dialogue.handle(turn, text)
             self.log_reply(db, call_id, state, reply)
             self.store.save_call(db, call_id, state["outcome"] or "connected", state)
             result = self.snapshot(db, call_id)
             self.store.record_turn(db, call_id, request_id, fingerprint, result["version"])
             return result
 
-    def audio(self, call_id, message_id):
+    def audio_message(self, call_id, message_id):
         call = self.get(call_id)
         voice = self.voices.get(call["mode"])
         if not voice:
             raise Conflict("The server speech engine for this call is unavailable.")
         for message in call["transcript"]:
             if message["role"] == "agent" and message.get("message_id") == message_id:
-                return voice.speak(message["text"], message["locale"]), voice.mime_type
+                return voice, message
         raise Missing("Agent audio message not found.")
 
     def order(self, call_id):

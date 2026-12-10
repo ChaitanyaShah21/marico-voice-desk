@@ -162,7 +162,15 @@ class Store:
             )
         return purchases
 
-    def eligibility(self, db, retailer, now):
+    @staticmethod
+    def latest_retailer_call(db, retailer):
+        return db.execute(
+            """SELECT id, started_at, status FROM calls WHERE retailer = ?
+               ORDER BY started_at DESC, rowid DESC LIMIT 1""",
+            (retailer.id,),
+        ).fetchone()
+
+    def eligibility(self, db, retailer, now, *, retry_of=None):
         if self.is_suppressed(db, retailer):
             return False, "Do not call", 0
         if db.execute(
@@ -170,11 +178,10 @@ class Store:
             (retailer.id,),
         ).fetchone():
             return False, "Call in progress", 0
-        recent = db.execute(
-            """SELECT started_at, status FROM calls WHERE retailer = ?
-               ORDER BY started_at DESC, rowid DESC LIMIT 1""",
-            (retailer.id,),
-        ).fetchone()
+        recent = self.latest_retailer_call(db, retailer)
+        retry = bool(retry_of and recent and recent["id"] == retry_of and recent["status"] == "hangup")
+        if retry_of and not retry:
+            return False, "Rehearse again from the most recent ended call for this retailer.", 0
         if recent and recent["started_at"] > now.isoformat():
             return False, "Clock precedes retailer’s last call", 0
         if db.execute(
@@ -206,7 +213,7 @@ class Store:
                 ).fetchone()[0]
                 if age < timedelta(days=1) or weekly_misses >= 2:
                     return False, "No-answer retry limit", 0
-            elif age < timedelta(days=retailer.cadence_days):
+            elif not retry and age < timedelta(days=retailer.cadence_days):
                 return False, "Recent contact", 0
         stock = self.stock(db, retailer.distributor)
         purchases = self.purchase_history(db, retailer, now)
@@ -243,6 +250,14 @@ class Store:
                 "SELECT role, text, locale, detail FROM activity WHERE call_id = ? ORDER BY id", (call_id,),
             )
         ]
+
+    @staticmethod
+    def latest_reply(db, call_id):
+        row = db.execute(
+            "SELECT text, detail FROM activity WHERE call_id = ? AND role = 'agent' ORDER BY id DESC LIMIT 1",
+            (call_id,),
+        ).fetchone()
+        return {"text": row["text"], **json.loads(row["detail"])} if row else None
 
     @staticmethod
     def turn_already_applied(db, call_id, request_id, fingerprint):

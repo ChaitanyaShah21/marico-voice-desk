@@ -8,6 +8,7 @@ from flask import Flask, Response, jsonify, render_template, request
 from werkzeug.exceptions import BadRequest, Forbidden, RequestEntityTooLarge
 
 from .catalogue import Catalogue
+from .realtime import attach_live_speech
 from .service import Campaign, Missing
 from .speech import ProviderError, Sarvam, TRANSCRIPT_LIMIT
 from .store import Conflict, Store
@@ -34,6 +35,7 @@ def create_app(workbook=DEFAULT_BOOK, database=None, provider=None, local_models
         voices["local"] = LocalVoice(local_models)
     campaign = Campaign(book, Store(database, book), voices)
     app.extensions["campaign"] = campaign
+    attach_live_speech(app, campaign)
 
     def json_body():
         body = request.get_json(silent=True)
@@ -71,7 +73,8 @@ def create_app(workbook=DEFAULT_BOOK, database=None, provider=None, local_models
     def response_headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; "
+            "default-src 'self'; connect-src 'self' ws://localhost:* ws://127.0.0.1:*; "
+            "media-src 'self' blob:; frame-ancestors 'none'; "
             "object-src 'none'; base-uri 'none'; form-action 'self'"
         )
         if request.path.startswith("/api/"):
@@ -136,8 +139,10 @@ def create_app(workbook=DEFAULT_BOOK, database=None, provider=None, local_models
     @app.post("/api/calls")
     def start_call():
         body = json_body()
-        return jsonify(campaign.start(string(body, "contact_id"), campaign.clock(body.get("at")),
-                                      string(body, "mode"))), 201
+        return jsonify(campaign.start(
+            string(body, "contact_id"), campaign.clock(body.get("at")), string(body, "mode"),
+            retry_of=string(body, "retry_of") if "retry_of" in body else None,
+        )), 201
 
     @app.get("/api/calls/<call_id>")
     def get_call(call_id):
@@ -170,7 +175,7 @@ def create_app(workbook=DEFAULT_BOOK, database=None, provider=None, local_models
         body = json_body()
         request_id, version = turn_fields(body)
         source = body.get("source", "text")
-        if not isinstance(source, str) or source not in {"text", "browser_audio"}:
+        if not isinstance(source, str) or source not in {"text", "browser_audio", "sarvam_audio"}:
             raise BadRequest("Unknown transcript source.")
         locale = body.get("speech_locale")
         if locale is not None and not isinstance(locale, str):
@@ -178,16 +183,30 @@ def create_app(workbook=DEFAULT_BOOK, database=None, provider=None, local_models
         low_confidence = body.get("low_confidence", False)
         if type(low_confidence) is not bool:
             raise BadRequest("Invalid recognition confidence.")
+        heard_message = body.get("heard_message_id")
+        if heard_message is not None and (source != "sarvam_audio" or not isinstance(heard_message, str)
+                                          or re.fullmatch(r"[a-f0-9]{32}", heard_message) is None):
+            raise BadRequest("Invalid playback context.")
         text = string(body, "text", limit=TRANSCRIPT_LIMIT, allow_empty=low_confidence)
         return jsonify(campaign.turn(
             call_id, request_id, version, text=text, source=source, speech_locale=locale,
-            low_confidence=low_confidence,
+            low_confidence=low_confidence, heard_message_id=heard_message,
         ))
 
     @app.get("/api/calls/<call_id>/audio/<message_id>")
     def voice_reply(call_id, message_id):
-        audio, mime = campaign.audio(call_id, message_id)
-        return Response(audio, mimetype=mime)
+        voice, message = campaign.audio_message(call_id, message_id)
+        text, locale = message["text"], message["locale"]
+        if request.args.get("stream") == "1" and isinstance(voice, Sarvam) and not message.get("readback_token"):
+            upstream = voice.stream_speech(text, locale)
+            reply = Response(upstream.iter_content(chunk_size=1024), mimetype=voice.mime_type)
+            reply.call_on_close(upstream.close)
+            return reply
+        if isinstance(voice, Sarvam):
+            audio = voice.speak(text, locale, readback=bool(message.get("readback_token")))
+        else:
+            audio = voice.speak(text, locale)
+        return Response(audio, mimetype=voice.mime_type)
 
     @app.get("/api/calls/<call_id>/order")
     def order_receipt(call_id):
