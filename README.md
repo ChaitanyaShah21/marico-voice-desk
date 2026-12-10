@@ -16,7 +16,7 @@ Open **http://127.0.0.1:8000**. The app only listens on localhost. It selects **
 
 ### Sarvam live demo
 
-Put `SARVAM_API_KEY=your_key_here` in `.env` next to `app.py`. Git ignores this file. Start the app with base dependencies only, without `--local-models`.
+Copy `.env.example` to `.env` next to `app.py` and set `SARVAM_API_KEY`. Git ignores this file. Start the app with base dependencies only, without `--local-models`.
 
 ```sh
 .venv/bin/python -m pip install -r requirements.txt
@@ -111,4 +111,4 @@ The optional offline adapter is available for local evaluation. Its audio verifi
 .venv/bin/python scripts/verify_local_voice.py
 ```
 
-See the [case study](CASE_STUDY.md) for the sales rules and production plan, and the [evaluation](submission/Evaluation.md) for test results and limitations. The [sample order](submission/sample-order.json) shows the distributor-facing receipt and the [browser capture](submission/sarvam-voice-desk.png) shows the completed Sarvam rehearsal.
+The [solution presentation](submission/Marico_Solution_Presentation.pdf) covers the architecture, technology stack and integrations, and the [scalability approach](submission/Marico_Scalability_Approach.pdf) covers the route from pilot to 5 lakh retailers. See the [case study](CASE_STUDY.md) for the sales rules and production plan, and the [evaluation](submission/Evaluation.md) for test results and limitations. The [sample order](submission/sample-order.json) shows the distributor-facing receipt and the [browser capture](submission/sarvam-voice-desk.png) shows the completed Sarvam rehearsal.
