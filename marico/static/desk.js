@@ -22,6 +22,7 @@ const fixtures = [
 const state = {
   config: null, retailers: [], selected: "R003", call: null, busy: false,
   recording: null, recognition: null, queueRequest: 0,
+  live: null, liveError: "", sarvamPlayback: null, sarvamAck: null, sarvamHeardMessageId: null, timings: null,
 };
 const recognitionType = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -30,6 +31,20 @@ function el(tag, text, className) {
   if (text !== undefined) element.textContent = text;
   if (className) element.className = className;
   return element;
+}
+
+function initials(name = "") {
+  const words = name.replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(Boolean);
+  return ((words[0]?.[0] || "") + (words[1]?.[0] || "")).toUpperCase() || "?";
+}
+
+function queueTag(retailer) {
+  if (retailer.retry_call_id) return ["Practice retry available", "tag tag-blue"];
+  const reason = retailer.reason || "";
+  if (retailer.eligible) return [reason, "tag tag-green"];
+  if (/call|opt|suppress|wrong/i.test(reason) && !/recent/i.test(reason)) return [reason, "tag tag-red"];
+  if (/window|recent|retry|limit/i.test(reason)) return [reason, "tag tag-warm"];
+  return [reason, "tag"];
 }
 
 function showNotice(message = "") {
@@ -67,7 +82,17 @@ function activeCall() {
   return state.call && ["ringing", "connected"].includes(state.call.status);
 }
 
+function supportsLiveSpeech(mode) {
+  return mode === "sarvam" && Boolean(window.AudioWorkletNode && window.AudioContext && navigator.mediaDevices?.getUserMedia);
+}
+
 function callSelected(call) {
+  if (state.live && (state.live.callId !== call.id || !["ringing", "connected"].includes(call.status))) stopLiveSpeech();
+  if (state.call?.id !== call.id) {
+    state.liveError = "";
+    state.sarvamHeardMessageId = null;
+    state.timings = call.mode === "sarvam" ? { call_id: call.id, interruptions: 0, suppressed_transcripts: 0, capture_errors: 0, turns: [] } : null;
+  }
   const changed = state.call?.id !== call.id || state.call?.locale !== call.locale;
   state.call = call;
   state.selected = call.retailer_id;
@@ -76,6 +101,11 @@ function callSelected(call) {
 }
 
 function clearCall() {
+  stopLiveSpeech();
+  stopSarvamReply();
+  state.sarvamHeardMessageId = null;
+  state.liveError = "";
+  state.timings = null;
   state.call = null;
   try { sessionStorage.removeItem("marico-active-call"); } catch (_error) { /* storage is optional */ }
   showVoice();
@@ -126,10 +156,14 @@ function renderQueue() {
     button.type = "button";
     button.dataset.retailer = retailer.id;
     button.setAttribute("aria-current", String(retailer.id === state.selected));
+    const [tagText, tagClass] = queueTag(retailer);
+    const avatar = el("span", initials(retailer.name), "avatar");
+    avatar.setAttribute("aria-hidden", "true");
     button.append(
+      avatar,
       el("strong", retailer.name),
       el("small", retailer.id + " · " + retailer.city + " · " + retailer.language),
-      el("small", retailer.reason, retailer.eligible ? "reason eligible" : "reason"),
+      el("span", tagText, tagClass),
     );
     return button;
   });
@@ -149,15 +183,40 @@ function renderTranscript(call) {
   transcript.append(...added.map((message) => {
     const article = el("article", undefined, "message");
     article.dataset.role = message.role;
-    const label = el("div", message.role === "agent" ? "Assistant" : "Retailer", "message-label");
+    const agent = message.role === "agent";
+    const avatar = el("span", agent ? "M" : initials(call.store_name), agent ? "avatar avatar-agent" : "avatar");
+    avatar.setAttribute("aria-hidden", "true");
+    const label = el("div", undefined, "message-label");
+    label.append(el("b", agent ? "Assistant" : "Retailer"));
     if (message.source === "text") label.append(el("small", "Typed"));
     if (message.source?.endsWith("_audio")) label.append(el("small", "Microphone"));
     const body = el("p", message.text, "message-body");
     body.lang = message.locale;
-    article.append(label, body);
+    const content = el("div", undefined, "message-content");
+    content.append(label, body);
+    article.append(avatar, content);
     return article;
   }));
   transcript.scrollTop = transcript.scrollHeight;
+}
+
+function renderSteps(call) {
+  const order = ["verify", "permission", "shop", "readback", "done"];
+  let current = -1;
+  let stopped = false;
+  if (call && call.status !== "ringing") {
+    if (call.order || ["callback_queued", "escalated", "insight_recorded"].includes(call.status)) current = 5;
+    else if (call.status !== "connected") { current = 4; stopped = true; }
+    else if (call.readback) current = 3;
+    else current = Math.max(0, order.indexOf(call.phase));
+  }
+  $("call-steps").querySelectorAll("li").forEach((item, index) => {
+    let value = index < current ? "complete" : index === current ? "current" : "upcoming";
+    if (stopped && index === 4) value = "stopped";
+    item.dataset.state = value;
+    if (value === "current") item.setAttribute("aria-current", "step"); else item.removeAttribute("aria-current");
+  });
+  $("call-steps").hidden = !call;
 }
 
 function renderBasket(call) {
@@ -224,6 +283,7 @@ function render() {
   const mode = call?.mode || $("mode").value;
   const voiceMode = mode !== "text";
   const recording = Boolean(state.recording || state.recognition);
+  const liveSupported = supportsLiveSpeech(mode);
   const locked = state.busy || recording;
   $("call-title").textContent = name;
   $("call-context").textContent = call ?
@@ -234,13 +294,36 @@ function render() {
   if ($("call-status").textContent !== label) $("call-status").textContent = label;
   $("call-status").dataset.status = call?.status || "ready";
   $("setup-area").hidden = Boolean(call && !ringing);
+  const brief = selected && !call ? [
+    ["City", selected.city], ["Language", selected.language], ["Calling window", selected.window + " IST"],
+    ["Distributor", selected.distributor_id], ["Contact", selected.contact_id],
+    ["Status", selected.retry_call_id ? "Practice retry available" : selected.reason],
+  ] : [];
+  $("retailer-brief").replaceChildren(...brief.flatMap(([term, value]) => {
+    const wrap = el("div");
+    wrap.append(el("dt", term), el("dd", value));
+    return [wrap];
+  }));
+  $("retailer-brief").hidden = !brief.length;
   $("setup-title").hidden = !ringing;
   if (ringing) $("setup-title").textContent = "Waiting for an answer";
-  $("setup-copy").textContent = ringing ? "Answer as the retailer to hear the assistant’s greeting." :
-    selected && !selected.eligible ? selected.reason : "When the retailer answers, the assistant speaks first.";
+  if (ringing && state.live?.ready) {
+    $("setup-copy").textContent = "Microphone on. Say hello to pick up.";
+  } else if (ringing) {
+    $("setup-copy").textContent = state.live ? "Getting the microphone ready…" :
+      (state.liveError || "Answer as the retailer to hear the assistant’s greeting.");
+  } else if (selected?.retry_call_id) {
+    $("setup-copy").textContent = "Start a fresh practice call with this retailer.";
+  } else if (selected && !selected.eligible) {
+    $("setup-copy").textContent = selected.reason;
+  } else {
+    $("setup-copy").textContent = liveSupported ? "Place the call, allow your microphone and say hello to answer." :
+      "When the retailer answers, the assistant speaks first.";
+  }
   $("start-call").hidden = Boolean(call);
-  $("start-call").disabled = locked || !selected?.eligible;
-  $("answer-call").hidden = !ringing;
+  $("start-call").textContent = selected?.retry_call_id ? "Rehearse again" : "Place simulated call";
+  $("start-call").disabled = locked || !(selected?.eligible || selected?.retry_call_id);
+  $("answer-call").hidden = !ringing || Boolean(state.live);
   $("answer-call").disabled = locked;
   $("no-answer").hidden = !ringing;
   $("no-answer").disabled = locked;
@@ -254,14 +337,21 @@ function render() {
   $("send").disabled = !connected || locked;
   $("hang-up").hidden = !connected;
   $("hang-up").disabled = locked;
+  $("retry-call").hidden = call?.status !== "hangup";
+  $("retry-call").disabled = locked;
   $("exit-call").hidden = Boolean(connected || ringing || !call);
   $("exit-call").disabled = locked;
   $("voice-controls").hidden = !voiceMode || !call || ringing;
+  $("headset-label").hidden = !connected || !liveSupported;
   $("speech-language-label").hidden = mode !== "browser" || !connected;
   $("speech-language").disabled = locked;
   $("mic").hidden = !connected;
-  $("mic").disabled = state.busy || (mode === "browser" && !recognitionType);
-  $("mic").textContent = recording ? "Stop and send" : "Start microphone";
+  $("mic").disabled = (state.busy && !state.live) || (liveSupported && recording) || (mode === "browser" && !recognitionType);
+  $("mic").textContent = liveSupported ? (state.live ? "Stop live microphone" : "Start live microphone") :
+    (recording ? "Stop and send" : "Start microphone");
+  $("clip-mic").hidden = !connected || !liveSupported || Boolean(state.live);
+  $("clip-mic").disabled = state.busy || !window.MediaRecorder;
+  $("clip-mic").textContent = state.recording ? "Stop and send" : "Record one turn";
   $("replay-audio").disabled = !call?.transcript?.some((item) => item.role === "agent") || locked;
   const pendingReadback = Boolean(call?.readback && !call.readback.acknowledged && connected);
   $("readback-area").hidden = !pendingReadback;
@@ -269,8 +359,40 @@ function render() {
     "Read the summary above before confirming.";
   $("acknowledge").hidden = voiceMode;
   $("acknowledge").disabled = locked;
+  renderSteps(call);
   renderTranscript(call);
   renderBasket(call);
+  renderVoiceTimings();
+}
+
+function measure(record, key, start, end = performance.now()) {
+  if (Number.isFinite(start) && start <= end) record[key] = Math.round(end - start);
+}
+
+function renderVoiceTimings() {
+  const report = state.timings;
+  $("voice-timing-panel").hidden = !report;
+  if (!report) return;
+  const rows = [];
+  const row = (label, value) => rows.push(el("dt", label), el("dd", value));
+  for (const [key, label] of [["microphone_ready_ms", "Microphone setup"], ["pickup_to_audio_ms", "Pickup to first audio"]]) {
+    if (report[key] != null) row(label, report[key] + " ms");
+  }
+  for (const [key, label] of [
+    ["speech_end_to_final_ms", "Speech end to transcript (estimate)"],
+    ["final_to_submit_ms", "Transcript to send"],
+    ["dialogue_http_ms", "Order service round trip"],
+    ["reply_to_audio_ms", "Playback request to first audio"],
+    ["speech_end_to_audio_ms", "Speech end to first audio (estimate)"],
+  ]) {
+    const values = report.turns.map((turn) => turn[key]).filter(Number.isFinite).sort((a, b) => a - b);
+    if (!values.length) continue;
+    const quantile = (fraction) => values[Math.ceil(fraction * values.length) - 1];
+    row(label, `${quantile(.5)} ms median, ${quantile(.95)} ms p95 · ${values.length} samples`);
+  }
+  row("Interruptions / microphone errors", `${report.interruptions} / ${report.capture_errors}`);
+  if (report.suppressed_transcripts) row("Playback transcripts ignored", report.suppressed_transcripts);
+  $("voice-timing-rows").replaceChildren(...rows);
 }
 
 async function run(operation) {
@@ -288,12 +410,17 @@ async function run(operation) {
   } finally {
     state.busy = false;
     render();
+    answerFromVoice();
+    submitNextLiveTurn();
   }
 }
 
 async function acknowledge(token, channel) {
-  callSelected(await post(callPath("/readback"), { token, channel }));
-  render();
+  const call = await post(callPath("/readback"), { token, channel });
+  if (state.call?.id === call.id && state.call.version <= call.version) {
+    callSelected(call);
+    render();
+  }
 }
 
 function browserSpeak(message) {
@@ -323,36 +450,116 @@ function browserSpeak(message) {
   });
 }
 
-async function providerSpeak(message) {
-  const response = await fetch(callPath("/audio/" + message.message_id), { signal: AbortSignal.timeout(21000) });
-  if (!response.ok) {
-    const payload = await response.json().catch(() => ({}));
-    throw new Error(payload.error || "Voice playback failed.");
+async function providerSpeak(message, { signal, stream = false, onPlaying } = {}) {
+  let url = callPath("/audio/" + message.message_id);
+  if (stream) {
+    url += "?stream=1";
+  } else {
+    const timeout = AbortSignal.timeout(21000);
+    const response = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.error || "Voice playback failed.");
+    }
+    url = URL.createObjectURL(await response.blob());
   }
-  const url = URL.createObjectURL(await response.blob());
   const clip = new Audio(url);
   try {
     await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        clip.pause();
-        reject(new Error("Voice playback timed out."));
-      }, Math.max(45000, message.text.length * 120));
-      clip.onended = () => { clearTimeout(timeout); resolve(); };
-      clip.onerror = () => { clearTimeout(timeout); reject(new Error("The browser could not play this audio.")); };
-      clip.play().catch(() => {
+      const abort = () => finish(signal.reason);
+      const timeout = setTimeout(() => finish(new Error("Voice playback timed out.")), Math.max(45000, message.text.length * 120));
+      function finish(error) {
         clearTimeout(timeout);
-        reject(new Error("Playback needs a browser gesture. Use Replay assistant."));
-      });
+        signal?.removeEventListener("abort", abort);
+        clip.onended = null;
+        clip.onerror = null;
+        clip.onplaying = null;
+        if (error) reject(error);
+        else resolve();
+      }
+      clip.onended = () => finish();
+      clip.onerror = () => finish(new Error("The browser could not play this audio. Try Replay assistant."));
+      clip.onplaying = () => { clip.onplaying = null; onPlaying?.(); };
+      if (signal?.aborted) {
+        abort();
+        return;
+      }
+      signal?.addEventListener("abort", abort, { once: true });
+      clip.play().catch(() => finish(new Error("Playback was unavailable. Use Replay assistant.")));
     });
   } finally {
-    URL.revokeObjectURL(url);
+    clip.pause();
+    clip.removeAttribute("src");
+    clip.load();
+    if (!stream) URL.revokeObjectURL(url);
   }
 }
 
-async function speakLatest() {
+function finishSarvamPlayback(playback) {
+  if (state.sarvamPlayback !== playback) return;
+  state.sarvamPlayback = null;
+  if (playback.audible && state.live) {
+    state.live.echoUntil = performance.now() + 250;
+    state.live.lastPlaybackText = playback.text;
+  }
+}
+
+function stopSarvamReply() {
+  if (!state.sarvamPlayback) return;
+  const playback = state.sarvamPlayback;
+  finishSarvamPlayback(playback);
+  playback.abort();
+}
+
+function playSarvamReply(message, replay, marks) {
+  if (!replay && state.live && (state.live.heardMessage !== undefined || state.live.queue.length)) return;
+  stopSarvamReply();
+  const callId = state.call.id;
+  const playback = new AbortController();
+  playback.text = message.text;
+  const requestedAt = performance.now();
+  state.sarvamPlayback = playback;
+  showVoice(state.live && !$("headset").checked ? "Assistant speaking. The microphone resumes after this reply." : "Assistant speaking…");
+  const onPlaying = () => {
+    if (state.sarvamPlayback !== playback || state.call?.id !== callId) return;
+    playback.audible = true;
+    if (!state.timings || !marks) return;
+    const now = performance.now();
+    if (marks.pickupAt !== undefined) measure(state.timings, "pickup_to_audio_ms", marks.pickupAt, now);
+    if (marks.sample) {
+      measure(marks.sample, "reply_to_audio_ms", requestedAt, now);
+      measure(marks.sample, "speech_end_to_audio_ms", marks.speechEndAt, now);
+      measure(marks.sample, "final_to_audio_ms", marks.finalAt, now);
+    }
+    renderVoiceTimings();
+  };
+  // The confirmation gate uses a fully downloaded clip. A cut-off stream cannot unlock an order.
+  void providerSpeak(message, { signal: playback.signal, stream: !replay && !message.readback_token, onPlaying }).then(async () => {
+    if (state.sarvamPlayback !== playback || state.call?.id !== callId) return;
+    finishSarvamPlayback(playback);
+    state.sarvamHeardMessageId = message.message_id;
+    if (message.readback_token && state.call.readback?.token === message.readback_token && !state.call.readback.acknowledged) {
+      const ack = acknowledge(message.readback_token, "played");
+      state.sarvamAck = ack;
+      try { await ack; }
+      finally { if (state.sarvamAck === ack) state.sarvamAck = null; }
+    }
+    if (!state.live?.speaking && !state.sarvamPlayback) showVoice(state.live ? "Live microphone on" : "");
+  }).catch((error) => {
+    if (playback.signal.aborted) return;
+    finishSarvamPlayback(playback);
+    if (state.call?.id === callId) showVoice(error.message || "Playback failed. Try Replay assistant.");
+  });
+}
+
+async function speakLatest(replay = false, marks = null) {
   if (!state.call || state.call.mode === "text") return;
   const message = state.call.transcript.findLast((item) => item.role === "agent");
   if (!message) return;
+  if (state.call.mode === "sarvam") {
+    playSarvamReply(message, replay, marks);
+    return;
+  }
   showVoice("Assistant speaking…");
   try {
     if (state.call.mode === "browser") await browserSpeak(message);
@@ -381,14 +588,258 @@ async function submitTurn(payload) {
   }
 }
 
-async function sendText(text, source = "text", locale, weak = false) {
-  callSelected(await submitTurn({
-    ...turnFields(), text, source, speech_locale: locale, low_confidence: weak,
-  }));
+async function sendText(text, source = "text", locale, weak = false, heardMessageId = null, marks = null) {
+  if (state.call.mode === "sarvam") {
+    if (source === "text" && state.live) {
+      clearTimeout(state.live.timer);
+      state.live.ignoreUntilStart ||= state.live.heardMessage !== undefined;
+      state.live.fragments = [];
+      state.live.queue = [];
+      state.live.speaking = false;
+      state.live.segment = null;
+      state.live.heardMessage = undefined;
+      showLiveCaption();
+    }
+    stopSarvamReply();
+    if (state.sarvamAck) await state.sarvamAck;
+  }
+  const payload = { ...turnFields(), text, source, speech_locale: locale, low_confidence: weak };
+  if (source === "sarvam_audio") payload.heard_message_id = heardMessageId;
+  const submittedAt = performance.now();
+  if (marks) measure(marks.sample, "final_to_submit_ms", marks.finalAt, submittedAt);
+  callSelected(await submitTurn(payload));
+  if (marks) measure(marks.sample, "dialogue_http_ms", submittedAt);
   render();
-  await speakLatest();
-  if (!activeCall()) await refreshQueue();
-  await refreshRecent();
+  await speakLatest(false, marks);
+  if (!activeCall()) await Promise.all([refreshQueue(), refreshRecent()]);
+}
+
+function showLiveCaption(text = "") {
+  $("live-caption").textContent = text;
+  $("live-caption").hidden = !text;
+}
+
+function stopLiveSpeech() {
+  const live = state.live;
+  state.live = null;
+  stopRinging(live);
+  clearTimeout(live?.timer);
+  live?.stop?.();
+  showLiveCaption();
+}
+
+function stopRinging(live) {
+  if (!live) return;
+  clearTimeout(live.ringTimer);
+  live.stopRing?.();
+  live.stopRing = null;
+}
+
+function answerFromVoice() {
+  const live = state.live;
+  if (state.busy || state.call?.status !== "ringing" || live?.pickupAt === undefined) return;
+  const pickupAt = live.pickupAt;
+  live.pickupAt = undefined;
+  void run(async () => {
+    try {
+      callSelected(await post(callPath("/answer")));
+      render();
+      await speakLatest(false, { pickupAt });
+      await refreshRecent();
+    } catch (error) {
+      stopLiveSpeech();
+      state.liveError = "Voice pickup was interrupted. Use Answer as retailer to continue.";
+      throw error;
+    }
+  });
+}
+
+function submitNextLiveTurn() {
+  const live = state.live;
+  if (!live?.queue.length || state.busy || state.call?.status !== "connected" || state.call.id !== live.callId) return;
+  const { text, language, heardMessage, marks } = live.queue.shift();
+  if (state.timings.turns.length < 100) state.timings.turns.push(marks.sample);
+  void run(() => sendText(text, "sarvam_audio", typeof language === "string" ? language : undefined, false, heardMessage, marks));
+}
+
+function settleLiveTurn(live) {
+  clearTimeout(live.timer);
+  if (live.speaking) return;
+  if (!live.fragments.length) {
+    live.timer = setTimeout(() => {
+      if (state.live !== live) return;
+      live.heardMessage = undefined;
+      showLiveCaption();
+      showVoice("I didn’t catch that. Speak again or replay the assistant.");
+    }, 2500);
+    return;
+  }
+  const text = live.fragments.map((part) => part.text).join(" ");
+  const quickReply = ["verify", "permission"].includes(state.call.phase) && !state.call.readback;
+  const wait = liveTurnWait(text, quickReply);
+  // A restart shortly after the recognizer finalizes a fragment still belongs to the same utterance.
+  live.timer = setTimeout(() => {
+    if (state.live !== live) return;
+    const final = live.fragments.at(-1);
+    const { language, finalAt, estimatedSpeechEndAt } = final;
+    const speechEndAt = estimatedSpeechEndAt >= (live.vadStartAt ?? 0) - 500 ? estimatedSpeechEndAt : undefined;
+    const heardMessage = live.heardMessage ?? null;
+    live.fragments = [];
+    live.heardMessage = undefined;
+    showLiveCaption();
+    if (text.length > 650) {
+      showVoice("I caught a long reply. Could you say the main request again in a shorter sentence?");
+      return;
+    }
+    if (live.queue.length >= 4) {
+      stopLiveSpeech();
+      showVoice("The live microphone fell behind. Try recording one turn.");
+      render();
+      return;
+    }
+    const sample = { grace_ms: wait };
+    measure(sample, "speech_end_to_final_ms", speechEndAt, finalAt);
+    measure(sample, "vad_end_to_final_ms", live.vadEndAt, finalAt);
+    live.queue.push({ text, language, heardMessage, marks: { sample, finalAt, speechEndAt } });
+    submitNextLiveTurn();
+  }, wait);
+}
+
+async function startLiveSpeech() {
+  const live = { callId: state.call.id, queue: [], fragments: [], speaking: false, stop: null };
+  const startedAt = performance.now();
+  state.live = live;
+  state.liveError = "";
+  render();
+  showVoice("Connecting the live microphone…");
+  const overlappingReply = () => state.sarvamPlayback?.audible ? state.sarvamPlayback.text :
+    performance.now() < (live.echoUntil ?? 0) ? live.lastPlaybackText : "";
+  const muteCapture = () => !$("headset").checked && Boolean(overlappingReply());
+  try {
+    const controls = await openLiveMicrophone(callPath("/live-speech"), (event) => {
+      if (state.live !== live) return;
+      const kind = event.event;
+      if (kind === "error") {
+        state.timings.capture_errors++;
+        stopLiveSpeech();
+        state.liveError = event.message;
+        showVoice(event.message);
+        render();
+        return;
+      }
+      if (state.call.status === "ringing") {
+        if (kind === "transcript.final" || kind === "transcript.empty") live.discardPickupTail = false;
+        if (!live.pickupRequested && ["transcript.partial", "transcript.final"].includes(kind) && pickupGreeting(event.text)) {
+          live.pickupRequested = true;
+          state.timings.pickup_signal = kind === "transcript.partial" ? "greeting_partial" : "transcript_final";
+          live.discardPickupTail = kind === "transcript.partial";
+          live.pickupAt = performance.now();
+          stopRinging(live);
+          answerFromVoice();
+        }
+        return;
+      }
+      if (live.discardPickupTail) {
+        if (kind === "transcript.final" || kind === "transcript.empty") live.discardPickupTail = false;
+        if (kind !== "vad.speech_start") return;
+        live.discardPickupTail = false;
+      }
+      if (live.ignoreUntilStart && event.event !== "vad.speech_start" && event.event !== "error") return;
+      switch (kind) {
+        case "vad.speech_start":
+          live.ignoreUntilStart = false;
+          live.segment = { blocked: muteCapture(), reply: overlappingReply() };
+          if (live.segment.blocked) break;
+          clearTimeout(live.timer);
+          if (live.heardMessage === undefined) live.heardMessage = state.sarvamHeardMessageId;
+          live.speaking = true;
+          live.vadStartAt = performance.now();
+          live.vadEndAt = undefined;
+          showLiveCaption();
+          if (!live.segment.reply) showVoice("Listening…");
+          break;
+        case "vad.speech_end":
+          if (!live.segment || live.segment.blocked) break;
+          live.speaking = false;
+          live.vadEndAt = performance.now();
+          if (!state.sarvamPlayback?.audible) showVoice("Recognizing speech…");
+          settleLiveTurn(live);
+          break;
+        case "transcript.partial":
+        case "transcript.final": {
+          const segment = live.segment;
+          if (!segment) break;
+          const partial = kind === "transcript.partial";
+          if (!partial) live.segment = null;
+          if (segment.blocked || (segment.reply && overlapsPlayback(event.text, segment.reply, partial))) {
+            if (!partial) {
+              state.timings.suppressed_transcripts++;
+              renderVoiceTimings();
+              if (!segment.blocked && !live.fragments.length) {
+                clearTimeout(live.timer);
+                live.speaking = false;
+                live.heardMessage = undefined;
+                showLiveCaption();
+              }
+            }
+            break;
+          }
+          if (state.sarvamPlayback) {
+            if (state.sarvamPlayback.audible) state.timings.interruptions++;
+            stopSarvamReply();
+            renderVoiceTimings();
+          }
+          showLiveCaption(event.text);
+          if (partial) {
+            showVoice("Listening…");
+            break;
+          }
+          live.speaking = false;
+          live.fragments.push({ ...event, finalAt: performance.now() });
+          settleLiveTurn(live);
+          break;
+        }
+        case "transcript.empty":
+          if (!live.segment) break;
+          if (live.segment.blocked) {
+            live.segment = null;
+            break;
+          }
+          live.segment = null;
+          live.speaking = false;
+          if (live.fragments.length) {
+            settleLiveTurn(live);
+            break;
+          }
+          clearTimeout(live.timer);
+          live.heardMessage = undefined;
+          showLiveCaption();
+          if (!state.sarvamPlayback?.audible) showVoice("I didn’t catch that. Speak again or replay the assistant.");
+          break;
+      }
+    }, muteCapture);
+    if (state.live !== live) {
+      controls.stop();
+      return;
+    }
+    live.stop = controls.stop;
+    live.ready = true;
+    measure(state.timings, "microphone_ready_ms", startedAt);
+    if (state.call.status === "ringing" && !live.pickupRequested) {
+      live.stopRing = controls.ring();
+      live.ringTimer = setTimeout(() => {
+        if (state.live === live && state.call.status === "ringing") void run(endCall);
+      }, 25000);
+    }
+    showVoice("Live microphone on");
+    render();
+  } catch (error) {
+    if (state.live !== live) return;
+    stopLiveSpeech();
+    state.timings.capture_errors++;
+    state.liveError = error.message || "Could not start live speech.";
+    showVoice(state.liveError);
+  }
 }
 
 async function startRecording() {
@@ -479,6 +930,7 @@ function changeModeDescription() {
   const mode = $("mode").value;
   if (mode === "browser" && !recognitionType) showNotice("This browser has no speech recognizer. Use a supported browser, transcript rehearsal, or Sarvam voice.");
   else if (mode === "browser") showNotice("Browser voice uses your browser’s speech service and the simulator’s local dialogue rules.");
+  else if (mode === "sarvam") showNotice("Place the call, allow your microphone and say hello to answer. The microphone stays on between turns.");
   else showNotice();
 }
 
@@ -503,17 +955,21 @@ $("eligible-only").addEventListener("change", renderQueue);
 $("clock").addEventListener("change", () => refreshQueue().catch((error) => showNotice(error.message)));
 $("mode").addEventListener("change", () => { changeModeDescription(); render(); });
 
-$("start-call").addEventListener("click", async () => {
+async function placeCall(retryOf) {
   await run(async () => {
     const retailer = state.retailers.find((item) => item.id === state.selected);
     callSelected(await post("/api/calls", {
       contact_id: retailer.contact_id, at: $("clock").value, mode: $("mode").value,
+      retry_of: retryOf ?? retailer.retry_call_id,
     }));
-    await refreshQueue();
-    await refreshRecent();
+    if (supportsLiveSpeech(state.call.mode) && state.call.status === "ringing") await startLiveSpeech();
+    await Promise.all([refreshQueue(), refreshRecent()]);
   });
-  if (state.call?.status === "ringing") $("answer-call").focus();
-});
+  if (state.call?.status === "ringing" && !$("answer-call").hidden) $("answer-call").focus();
+}
+
+$("start-call").addEventListener("click", () => placeCall());
+$("retry-call").addEventListener("click", () => placeCall(state.call.id));
 
 $("answer-call").addEventListener("click", async () => {
   await run(async () => {
@@ -528,13 +984,16 @@ $("answer-call").addEventListener("click", async () => {
   }
 });
 
+async function endCall() {
+  stopLiveSpeech();
+  stopSarvamReply();
+  callSelected(await post(callPath("/hang-up")));
+  showVoice();
+  await Promise.all([refreshQueue(), refreshRecent()]);
+}
+
 for (const id of ["no-answer", "hang-up"]) {
-  $(id).addEventListener("click", () => run(async () => {
-    callSelected(await post(callPath("/hang-up")));
-    showVoice();
-    await refreshQueue();
-    await refreshRecent();
-  }));
+  $(id).addEventListener("click", () => run(endCall));
 }
 $("exit-call").addEventListener("click", () => {
   clearCall();
@@ -544,7 +1003,16 @@ $("exit-call").addEventListener("click", () => {
   (selected || $("retailer-search")).focus();
 });
 $("acknowledge").addEventListener("click", () => run(() => acknowledge(state.call.readback.token, "read")));
-$("replay-audio").addEventListener("click", () => run(speakLatest));
+$("replay-audio").addEventListener("click", () => run(() => speakLatest(true)));
+$("download-voice-timings").addEventListener("click", () => {
+  if (!state.timings) return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(state.timings, null, 2)], { type: "application/json" }));
+  const link = el("a");
+  link.href = url;
+  link.download = "voice-desk-timings.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
 
 $("turn-form").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -558,6 +1026,12 @@ $("turn-form").addEventListener("submit", (event) => {
 });
 
 $("mic").addEventListener("click", () => {
+  if (state.live) {
+    stopLiveSpeech();
+    showVoice();
+    render();
+    return;
+  }
   if (state.recording) {
     if (state.recording.state === "recording") state.recording.stop();
     return;
@@ -566,8 +1040,20 @@ $("mic").addEventListener("click", () => {
     state.recognition.stop();
     return;
   }
-  run(state.call.mode === "browser" ? startBrowserRecognition : startRecording);
+  if (supportsLiveSpeech(state.call.mode)) run(startLiveSpeech);
+  else run(state.call.mode === "browser" ? startBrowserRecognition : startRecording);
 });
+
+$("clip-mic").addEventListener("click", () => {
+  if (state.recording) {
+    if (state.recording.state === "recording") state.recording.stop();
+    return;
+  }
+  stopSarvamReply();
+  run(startRecording);
+});
+
+window.addEventListener("pagehide", () => { stopLiveSpeech(); stopSarvamReply(); });
 
 $("open-rehearsal").addEventListener("click", () => $("rehearsal").showModal());
 $("fixture-list").replaceChildren(...fixtures.map(([title, id, time, detail]) => {
@@ -599,13 +1085,9 @@ async function load() {
     " SKUs · Stock snapshot " + state.config.snapshot;
   $("clock").value = state.config.clock;
   const sarvam = $("mode").querySelector('[value="sarvam"]');
-  const local = $("mode").querySelector('[value="local"]');
-  local.disabled = !state.config.local_configured;
-  if (local.disabled) local.textContent = "Local voice · models needed";
   sarvam.disabled = !state.config.sarvam_configured;
   if (sarvam.disabled) sarvam.textContent = "Sarvam voice · key needed";
   if (!sarvam.disabled) $("mode").value = "sarvam";
-  else if (!local.disabled) $("mode").value = "local";
   try {
     const id = sessionStorage.getItem("marico-active-call");
     if (id) callSelected(await api("/api/calls/" + encodeURIComponent(id)));

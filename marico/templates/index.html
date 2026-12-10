@@ -5,27 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Marico General Trade simulated outbound calling desk">
   <title>General Trade Voice Desk</title>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/ibm-plex-sans-latin-400.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='field-format.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}">
+  <script defer src="{{ url_for('static', filename='realtime.js') }}"></script>
   <script defer src="{{ url_for('static', filename='desk.js') }}"></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="top-inner">
-      <div class="brand">
-        <p class="brand-name">Marico / General Trade</p>
-        <h1>Voice Desk</h1>
-      </div>
-      <div class="top-actions">
-        <p class="simulation">Simulated calls</p>
-        <button class="secondary" id="open-rehearsal" type="button" aria-haspopup="dialog">Rehearsal library</button>
-      </div>
+  <header class="shell">
+    <div class="shell-brand">
+      <span class="shell-mark" aria-hidden="true">M</span>
+      <p class="brand-name"><span>Marico</span> General Trade</p>
+      <h1>Voice Desk</h1>
+    </div>
+    <div class="top-actions">
+      <p class="simulation"><span class="pulse" aria-hidden="true"></span>Simulation</p>
+      <button class="shell-action" id="open-rehearsal" type="button" aria-haspopup="dialog">Rehearsal library</button>
     </div>
   </header>
 
   <main>
     <section class="control-bar" aria-label="Campaign controls">
-      <div>
+      <div class="page-title">
+        <p class="eyebrow">Campaigns / Retail replenishment</p>
         <h2>Outbound campaign</h2>
         <p id="workbook-info">Loading synthetic workbook…</p>
       </div>
@@ -33,8 +35,6 @@
         <label for="clock">Simulated time <span>IST</span><input id="clock" type="datetime-local" required></label>
         <label for="mode">Call mode<select id="mode">
           <option value="text">Transcript rehearsal</option>
-          <option value="local">Local voice</option>
-          <option value="browser">Browser voice</option>
           <option value="sarvam">Sarvam voice</option>
         </select></label>
       </div>
@@ -75,9 +75,17 @@
           </div>
           <span id="call-status" class="call-status" role="status">Ready</span>
         </div>
+        <ol id="call-steps" class="steps" aria-label="Call progress">
+          <li data-step="verify">Verify contact</li>
+          <li data-step="permission">Permission</li>
+          <li data-step="shop">Take order</li>
+          <li data-step="readback">Read back</li>
+          <li data-step="done">Outcome</li>
+        </ol>
         <div class="call-children">
           <div id="setup-area" class="setup-area">
             <h3 id="setup-title" hidden>Calling retailer</h3>
+            <dl id="retailer-brief" class="brief" hidden></dl>
             <p id="setup-copy">When the retailer answers, the assistant speaks first.</p>
             <div class="button-row">
               <button id="start-call" class="primary" type="button" disabled>Place simulated call</button>
@@ -93,7 +101,9 @@
             </div>
             <div id="voice-controls" class="voice-controls" hidden>
               <button id="mic" type="button" class="primary">Start microphone</button>
+              <button id="clip-mic" type="button" class="secondary" hidden>Record one turn</button>
               <button id="replay-audio" type="button" class="secondary">Replay assistant</button>
+              <label id="headset-label" class="filter" hidden><input id="headset" type="checkbox"> Allow interruptions with headphones</label>
               <label id="speech-language-label" class="speech-lang" hidden>Mic language <select id="speech-language">
                 <option value="hi-IN">Hindi</option>
                 <option value="en-IN">English</option>
@@ -101,6 +111,7 @@
               </select></label>
             </div>
             <p id="voice-status" class="voice-status" aria-live="polite" hidden></p>
+            <p id="live-caption" class="voice-status" hidden></p>
             <form id="turn-form">
               <label for="utterance" id="utterance-label">Retailer’s words</label>
               <div class="turn-input">
@@ -110,6 +121,7 @@
             </form>
             <div id="call-actions" class="call-actions">
               <button id="hang-up" class="quiet-button danger" type="button">End call</button>
+              <button id="retry-call" class="secondary" type="button" hidden>Rehearse again</button>
               <button id="exit-call" class="quiet-button" type="button" hidden>Return to queue</button>
             </div>
           </div>
@@ -141,6 +153,11 @@
           <h3 id="tasks-title">Call outcomes</h3>
           <div id="outcomes"></div>
         </section>
+        <details class="recent timing-panel" id="voice-timing-panel" hidden>
+          <summary>Call timings</summary>
+          <dl id="voice-timing-rows"></dl>
+          <button id="download-voice-timings" type="button">Download timings JSON</button>
+        </details>
       </aside>
     </div>
   </main>

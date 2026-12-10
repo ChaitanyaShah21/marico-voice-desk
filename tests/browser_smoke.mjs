@@ -13,8 +13,10 @@ const chromeBinary = process.env.CHROMIUM || "chromium";
 const python = process.env.PYTHON || "python3";
 const models = process.env.MARICO_SMOKE_MODELS;
 const microphone = process.env.MARICO_SMOKE_MICROPHONE;
+const sarvam = process.env.MARICO_SMOKE_SARVAM === "1";
+const liveSarvam = sarvam && microphone;
 const env = { ...process.env };
-delete env.SARVAM_API_KEY;
+if (!sarvam) env.SARVAM_API_KEY = "";
 delete env.MARICO_LOCAL_MODELS;
 const appArgs = ["app.py", "--port", port, "--db", join(profile, "demo.sqlite3")];
 if (models) appArgs.push("--local-models", models);
@@ -91,6 +93,7 @@ try {
   const canClick = (id) => evaluate("!" + get(id) + ".hidden && !" + get(id) + ".disabled");
   const waitButton = (id) => waitFor(() => canClick(id), id);
   const screen = async (path) => {
+    await evaluate("window.scrollTo(0, 0); new Promise(requestAnimationFrame)");
     const result = await command("Page.captureScreenshot", { format: "png" });
     await writeFile(path, Buffer.from(result.data, "base64"));
   };
@@ -101,8 +104,9 @@ try {
   await command("Page.navigate", { url: base });
   await waitButton("start-call");
   assert.equal(await evaluate(get("call-title") + ".textContent"), "Friends Provisions");
-  assert.equal(await evaluate(get("mode") + ".value"), models ? "local" : "text");
-  if (!models) {
+  assert.equal(await evaluate(get("mode") + ".value"), sarvam ? "sarvam" : "text");
+  assert.deepEqual(await evaluate(`Array.from(${get("mode")}.options, option => option.value)`), ["text", "sarvam"]);
+  if (!models && !sarvam) {
     await evaluate(get("open-rehearsal") + ".focus()");
     await click("open-rehearsal");
     assert.equal(await evaluate(get("rehearsal") + ".matches(':modal')"), true);
@@ -112,13 +116,88 @@ try {
     if (process.env.MARICO_IDLE_SCREENSHOT) await screen(process.env.MARICO_IDLE_SCREENSHOT);
   }
 
-  await click("start-call");
-  await waitButton("answer-call");
-  await click("answer-call");
+  if (liveSarvam) {
+    await evaluate(`(() => {
+      const open = openLiveMicrophone;
+      window.openLiveMicrophone = (path, onEvent, muteCapture) => {
+        window.sarvamTestEvent = onEvent;
+        window.sarvamCaptureMuted = muteCapture;
+        return open(path, onEvent, muteCapture);
+      };
+    })()`);
+  }
+  if (models) {
+    await evaluate(`run(async () => {
+      const retailer = state.retailers.find(item => item.id === state.selected);
+      callSelected(await post('/api/calls', {contact_id: retailer.contact_id, mode: 'local', at: $('clock').value}));
+    })`);
+  } else await click("start-call");
+  if (liveSarvam) {
+    await waitFor(() => evaluate("state.call?.status === 'connected'"), "voice pickup without answering by button");
+    assert.equal(await evaluate(get("answer-call") + ".hidden"), true);
+    assert.equal(await evaluate(get("mic") + ".textContent"), "Stop live microphone");
+  } else {
+    await waitButton("answer-call");
+    await click("answer-call");
+  }
   await waitButton("send");
   assert.match(await evaluate(get("transcript") + ".innerText"), /नमस्ते/);
+  if (!models && !sarvam) {
+    const firstCall = await evaluate("state.call.id");
+    await click("hang-up");
+    await waitButton("retry-call");
+    await click("exit-call");
+    await waitButton("start-call");
+    assert.equal(await evaluate(get("start-call") + ".textContent"), "Rehearse again");
+    await click("start-call");
+    await waitButton("answer-call");
+    assert.notEqual(await evaluate("state.call.id"), firstCall);
+    await click("answer-call");
+    await waitButton("send");
+  }
 
-  if (models && microphone) {
+  if (liveSarvam) {
+    await waitFor(() => evaluate("Boolean(state.sarvamPlayback?.audible)"), "greeting playing with speaker protection");
+    assert.equal(await evaluate("window.sarvamCaptureMuted()"), true);
+    await evaluate(`(() => {
+      window.sarvamTestEvent({event: 'vad.speech_start'});
+      window.sarvamTestEvent({event: 'transcript.partial', text: 'नमस्ते मैं Marico का', language: 'hi-IN'});
+      window.sarvamTestEvent({event: 'vad.speech_end'});
+      window.sarvamTestEvent({event: 'transcript.final', text: 'कुछ ऐसा जो मैंने नहीं कहा', language: 'hi-IN'});
+    })()`);
+    assert.equal(await evaluate("Boolean(state.sarvamPlayback?.audible)"), true);
+    assert.equal(await evaluate("state.timings.suppressed_transcripts"), 1);
+    assert.equal(await evaluate(get("transcript") + ".childElementCount"), 1);
+    await evaluate(get("headset") + ".checked = true");
+    await waitFor(() => evaluate("state.sarvamHeardMessageId === state.call.transcript.at(-1).message_id"), "completed greeting");
+    if (process.env.MARICO_SMOKE_SARVAM_LIVE_IDENTITY !== "1") {
+      await evaluate(`(() => {
+        window.sarvamTestEvent({event: 'vad.speech_start'});
+        window.sarvamTestEvent({event: 'vad.speech_end'});
+        window.sarvamTestEvent({event: 'transcript.final', text: 'जी हाँ।', language: 'hi-IN'});
+      })()`);
+    }
+    await waitFor(() => evaluate("state.call.phase === 'permission'"), "Sarvam identity turn");
+    assert.match(await evaluate(get("transcript") + ".innerText"), /Microphone/);
+    assert.match(await evaluate(get("transcript") + ".lastElementChild.innerText"), /क्या अभी/,
+      await evaluate(get("transcript") + ".innerText"));
+    await evaluate(`(() => {
+      window.sarvamTestEvent({event: 'vad.speech_start'});
+      window.sarvamTestEvent({event: 'vad.speech_end'});
+      window.sarvamTestEvent({event: 'transcript.final', text: 'मैं Friends Provisions का order', language: 'hi-IN'});
+    })()`);
+    await delay(100);
+    assert.equal(await evaluate(get("transcript") + ".childElementCount"), 3);
+    await evaluate(`(() => {
+      window.sarvamTestEvent({event: 'vad.speech_start'});
+      window.sarvamTestEvent({event: 'vad.speech_end'});
+      window.sarvamTestEvent({event: 'transcript.final', text: 'संभालता हूँ।', language: 'hi-IN'});
+    })()`);
+    await waitFor(async () => (await evaluate(get("transcript") + ".childElementCount")) === 5, "joined identity reply");
+    assert.equal(await evaluate("state.call.phase"), "permission");
+    assert.match(await evaluate(get("transcript") + ".children[3].innerText"), /Friends Provisions का order संभालता हूँ/);
+    assert.equal(await evaluate("state.call.tasks.length + state.call.lines.length"), 0);
+  } else if (models && microphone) {
     let reply;
     for (let attempt = 0; attempt < 2; attempt++) {
       await waitButton("mic");
@@ -142,8 +221,29 @@ try {
     await click("send");
     await waitFor(async () => (await evaluate(get("transcript") + ".childElementCount")) === before + 2, content);
   }
-  if (!models || !microphone) await say("Haan ji");
-  await say("Haan ji");
+  if ((!sarvam && !models) || !microphone) await say("Haan ji");
+  if (liveSarvam) {
+    assert.notEqual(await evaluate("state.sarvamHeardMessageId"), await evaluate("state.call.transcript.at(-1).message_id"));
+    await evaluate(`(() => {
+      window.sarvamTestEvent({event: 'vad.speech_start'});
+      window.sarvamTestEvent({event: 'vad.speech_end'});
+      window.sarvamTestEvent({event: 'transcript.final', text: 'हां हां बोलिए।', language: 'hi-IN'});
+    })()`);
+    await waitFor(() => evaluate("state.call.phase === 'shop'"), "short live permission reply");
+  } else {
+    await say("Haan ji");
+  }
+  if (sarvam && microphone) {
+    const before = await evaluate(get("transcript") + ".childElementCount");
+    await evaluate(`(() => {
+      window.sarvamTestEvent({event: 'vad.speech_start'});
+      window.sarvamTestEvent({event: 'vad.speech_end'});
+      window.sarvamTestEvent({event: 'transcript.final', text: 'मैं Marico Set Wet का order संभालता हूँ।', language: 'hi-IN'});
+    })()`);
+    await waitFor(async () => (await evaluate(get("transcript") + ".childElementCount")) === before + 2, "identity continuation");
+    assert.match(await evaluate(get("transcript") + ".lastElementChild.innerText"), /किस सामान का स्टॉक कम/);
+    assert.equal(await evaluate("state.call.tasks.length + state.call.lines.length"), 0);
+  }
   await evaluate(`(() => {
     const original = window.fetch;
     window.fetch = async (url, options) => {
@@ -156,7 +256,7 @@ try {
     };
   })()`);
   await say("Parachute 500 ml ka stock kam hai");
-  if (!models) {
+  if (!models && !sarvam) {
     await say("Send ten Parachute 500 ml if you can deliver tomorrow");
     assert.match(await evaluate(get("basket-meta") + ".innerText"), /Condition pending/);
     assert.equal(await evaluate(get("basket-count") + ".innerText"), "0 items");
@@ -170,7 +270,26 @@ try {
   assert.match(await evaluate(get("basket") + ".innerText"), /P013 · 2 ×/);
   assert.match(await evaluate(get("order-total") + ".innerText"), /2,808/);
   if (process.env.MARICO_DRAFT_SCREENSHOT) await screen(process.env.MARICO_DRAFT_SCREENSHOT);
-  if (!models) {
+  if (sarvam && microphone) {
+    await waitFor(() => evaluate("Boolean(state.sarvamPlayback)"), "Sarvam read-back playback");
+    await waitFor(() => evaluate("Boolean(state.sarvamPlayback?.audible)"), "read-back playback started");
+    await evaluate(`(() => {
+      window.sarvamTestEvent({event: 'vad.speech_start'});
+      window.sarvamTestEvent({event: 'transcript.partial', text: state.sarvamPlayback.text, language: 'hi-IN'});
+    })()`);
+    assert.equal(await evaluate("Boolean(state.sarvamPlayback?.audible)"), true);
+    await evaluate("window.sarvamTestEvent({event: 'transcript.partial', text: 'Wait please', language: 'en-IN'})");
+    assert.equal(await evaluate("state.sarvamPlayback"), null);
+    assert.equal(await evaluate("state.call.readback.acknowledged"), false);
+    const before = await evaluate(get("transcript") + ".childElementCount");
+    await evaluate(`(() => {
+      window.sarvamTestEvent({event: 'vad.speech_end'});
+      window.sarvamTestEvent({event: 'transcript.final', text: 'Yes, place the order.', language: 'en-IN'});
+    })()`);
+    await waitFor(async () => (await evaluate(get("transcript") + ".childElementCount")) === before + 2, "interrupted confirmation");
+    assert.equal(await evaluate(get("receipt") + ".hidden"), true);
+  }
+  if (!models && !sarvam) {
     await say("My maximum budget is 700 rupees");
     assert.match(await evaluate(get("basket-meta") + ".innerText"), /700.*limit exceeded/);
     assert.equal(await evaluate(get("readback-area") + ".hidden"), true);
@@ -188,6 +307,16 @@ try {
   assert.equal(receipt.order_value_inr, 2808);
   assert.equal(receipt.confirmation_status, "confirmed");
   assert.equal(receipt.integration_status, "captured_in_simulator");
+  if (liveSarvam) {
+    const metrics = await evaluate("state.timings");
+    assert.ok(metrics.microphone_ready_ms >= 0);
+    assert.ok(metrics.pickup_to_audio_ms >= 0);
+    assert.ok(metrics.turns.length >= 3);
+    assert.ok(metrics.turns.some((turn) => turn.dialogue_http_ms >= 0 && turn.final_to_submit_ms >= 0));
+    assert.ok(metrics.turns.some((turn) => turn.grace_ms === 140));
+    assert.ok(metrics.interruptions >= 1);
+    if (process.env.MARICO_SMOKE_TIMINGS) await writeFile(process.env.MARICO_SMOKE_TIMINGS, JSON.stringify(metrics, null, 2) + "\n");
+  }
   if (process.env.MARICO_RECEIPT) {
     await writeFile(process.env.MARICO_RECEIPT, JSON.stringify(receipt, null, 2) + "\n");
   }
@@ -203,8 +332,10 @@ try {
   await click("exit-call");
   assert.equal(await evaluate("document.activeElement.dataset.retailer"), "R003");
   assert.deepEqual(javascriptErrors, []);
-  const prefix = models && microphone ? "Browser local-voice smoke passed, including recorded microphone fixture." :
-    "Browser transcript smoke passed.";
+  const prefix = liveSarvam ? "Browser Sarvam smoke passed with voice pickup, a generated microphone input, an injected read-back interruption and latency metrics." :
+    sarvam ? "Browser Sarvam voice smoke passed." :
+    models && microphone ? "Browser local-voice smoke passed, including recorded microphone fixture." :
+      "Browser transcript smoke passed.";
   console.log(prefix + " Queue → Hindi call → two products → English correction → read-back → ₹2,808 receipt. Layout fits at 1024, 768, 390 and 320 px.");
 } catch (error) {
   console.error(error);

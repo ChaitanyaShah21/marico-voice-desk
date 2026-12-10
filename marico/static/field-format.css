@@ -1,20 +1,56 @@
+/*
+ * Design tokens from the IBM Carbon Design System, g10 (light) theme.
+ *   Colour tokens: https://carbondesignsystem.com/elements/color/tokens/
+ *   Type scale:    https://carbondesignsystem.com/elements/typography/type-sets/
+ *   Spacing:       https://carbondesignsystem.com/elements/spacing/overview/
+ * Typeface: IBM Plex Sans, Plex Sans Devanagari and Plex Mono (SIL Open Font License, see fonts/OFL.txt).
+ */
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url("fonts/ibm-plex-sans-latin-400.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 500; font-display: swap; src: url("fonts/ibm-plex-sans-latin-500.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url("fonts/ibm-plex-sans-latin-600.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans Devanagari"; font-weight: 400; font-display: swap; src: url("fonts/ibm-plex-sans-devanagari-devanagari-400.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans Devanagari"; font-weight: 600; font-display: swap; src: url("fonts/ibm-plex-sans-devanagari-devanagari-600.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url("fonts/ibm-plex-mono-latin-400.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url("fonts/ibm-plex-mono-latin-500.woff2") format("woff2"); }
+
 :root {
-  /* Blue and orange follow the MTA subway standards: https://www.mta.info/document/168976 */
-  --accent: #0062cf;
-  --signal: #eb6800;
-  --accent-hover: #004d9e;
-  --signal-ink: #873600;
-  --ink: #111820;
-  --muted: #46515f;
-  --paper: #f3f5f8;
-  --sheet: #fff;
-  --ledge: #edf1f6;
-  --rule: #c8d0dc;
-  --rule-dark: #6b7788;
-  --accent-wash: #e8f1fd;
-  --warn-wash: #fff0e3;
-  --danger: #a33312;
-  --inverse-muted: #dbeaff;
-  --body: Helvetica, Arial, "Liberation Sans", sans-serif;
-  --data: "Liberation Mono", "Courier New", monospace;
+  /* Layers and surfaces (g10) */
+  --background: #f4f4f4;          /* Gray 10 */
+  --layer-01: #ffffff;
+  --layer-02: #f4f4f4;
+  --layer-hover: #e8e8e8;
+  --layer-selected: #e0e0e0;      /* Gray 20 */
+  --field: #f4f4f4;
+  --border-subtle: #e0e0e0;
+  --border-strong: #8d8d8d;       /* Gray 50 */
+  /* Text */
+  --text-primary: #161616;        /* Gray 100 */
+  --text-secondary: #525252;      /* Gray 70 */
+  --text-helper: #6f6f6f;         /* Gray 60 */
+  --text-on-color: #ffffff;
+  --text-disabled: #a8a8a8;
+  /* Interactive */
+  --interactive: #0f62fe;         /* Blue 60 */
+  --interactive-hover: #0050e6;
+  --interactive-active: #002d9c;  /* Blue 80 */
+  --focus: #0f62fe;
+  --highlight: #d0e2ff;           /* Blue 20 */
+  --info-wash: #edf5ff;           /* Blue 10 */
+  /* Shell (Gray 100 UI shell) */
+  --shell: #161616;
+  --shell-hover: #2c2c2c;
+  --shell-border: #393939;        /* Gray 80 */
+  --shell-text: #c6c6c6;          /* Gray 30 */
+  /* Support */
+  --success: #24a148;  --success-wash: #defbe6;  --success-ink: #0e6027;
+  --warning: #f1c21b;  --warning-wash: #fcf4d6;  --warning-ink: #8e6a00;
+  --error: #da1e28;    --error-wash: #fff1f1;    --error-ink: #a2191f;
+  --info: #0043ce;
+  --teal: #007d79;     --teal-wash: #d9fbfb;     /* Teal 60 / Teal 10 */
+  --purple: #8a3ffc;   --purple-wash: #f6f2ff;   /* Purple 60 / Purple 10 */
+  /* Type */
+  --body: "IBM Plex Sans", "IBM Plex Sans Devanagari", "Noto Sans Tamil", "Helvetica Neue", Arial, sans-serif;
+  --data: "IBM Plex Mono", "Menlo", "DejaVu Sans Mono", monospace;
+  /* Motion: Carbon productive easing */
+  --ease: cubic-bezier(0.2, 0, 0.38, 0.9);
 }
